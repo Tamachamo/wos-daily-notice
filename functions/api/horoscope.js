@@ -1,5 +1,5 @@
-const PRIMARY_MODEL = '@cf/google/gemma-3-12b-it';
-const FALLBACK_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const PRIMARY_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const FALLBACK_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 const DEFAULT_DAILY_LIMIT = 10;
 let schemaReady = false;
 
@@ -129,6 +129,7 @@ function extractAiText(result) {
 
 function cleanOutput(text) {
   return String(text || '')
+    .replace(/<(think|thought)>[\s\S]*?<\/\1>/gi, '')
     .replace(/^```[\w]*\n?/g, '')
     .replace(/\n?```$/g, '')
     .replace(/\*\*/g, '')
@@ -136,11 +137,21 @@ function cleanOutput(text) {
 }
 
 async function runWorkersAI(ai, model, messages) {
-  const res = await ai.run(model, {
-    messages,
-    temperature: 0.9,
-    max_tokens: 1100
-  });
+  const isOpenAICompatReasoning = model.includes('gemma-4') || model.includes('glm-');
+  const params = isOpenAICompatReasoning
+    ? {
+        messages,
+        temperature: 0.9,
+        max_completion_tokens: 1400,
+        chat_template_kwargs: { enable_thinking: false }
+      }
+    : {
+        messages,
+        temperature: 0.9,
+        max_tokens: 1200
+      };
+
+  const res = await ai.run(model, params);
   const text = cleanOutput(extractAiText(res));
   if (!text) throw new Error('AIの生成結果が空でした');
   return text;
@@ -249,7 +260,11 @@ export async function onRequestPost({ request, env }) {
     } catch (firstErr) {
       if (primary !== FALLBACK_MODEL) {
         usedModel = FALLBACK_MODEL;
-        content = await runWorkersAI(env.AI, FALLBACK_MODEL, messages);
+        try {
+          content = await runWorkersAI(env.AI, FALLBACK_MODEL, messages);
+        } catch (secondErr) {
+          throw new Error(`主モデル(${primary}): ${firstErr.message} / 予備モデル(${FALLBACK_MODEL}): ${secondErr.message}`);
+        }
       } else {
         throw firstErr;
       }
