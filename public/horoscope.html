@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🔮 今日の星座占い</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at top, #1e3a5f 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.75;
+      padding: 20px 14px 48px;
+    }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    .hero {
+      text-align: center;
+      padding: 22px 16px 18px;
+      border-radius: 16px 16px 0 0;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(251, 191, 36, 0.16));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-bottom: none;
+    }
+    .hero-tag {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+    .hero-date {
+      margin: 6px 0 0;
+      font-size: 0.92rem;
+      color: #bae6fd;
+      font-weight: 700;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0 0 16px 16px;
+      padding: 20px 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+    .content {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.98rem;
+      margin: 0;
+    }
+    .status-msg {
+      text-align: center;
+      color: var(--muted);
+      padding: 28px 8px;
+      margin: 0;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .btn {
+      flex: 1;
+      min-width: 140px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #082f49;
+    }
+    .btn-secondary {
+      background: #273549;
+      color: var(--text);
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(20px);
+      background: #0ea5e9;
+      color: #082f49;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.2s;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <div class="hero-tag">MORNING HOROSCOPE</div>
+      <h1>🔮 今日の星座占い</h1>
+      <p id="dateLabel" class="hero-date"></p>
+    </header>
+    <section class="card">
+      <p id="statusMsg" class="status-msg">占いを読み込み中...</p>
+      <div id="horoscopeBody" class="content hidden"></div>
+      <div id="actionsBar" class="actions hidden">
+        <button type="button" id="copyBodyBtn" class="btn btn-primary">📋 占いをコピー</button>
+        <button type="button" id="copyPageUrlBtn" class="btn btn-secondary">🔗 このURLをコピー</button>
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const dateEl = document.getElementById('dateLabel');
+      const statusEl = document.getElementById('statusMsg');
+      const bodyEl = document.getElementById('horoscopeBody');
+      const actionsEl = document.getElementById('actionsBar');
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2300);
+      }
+
+      async function copyText(text) {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch {}
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.cssText = 'position:fixed;opacity:0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const ok = document.execCommand('copy');
+          ta.remove();
+          return ok;
+        } catch {
+          return false;
+        }
+      }
+
+      function todayISO() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function fmtDate(iso) {
+        if (!iso) return '';
+        const [y, m, d] = iso.split('-').map(Number);
+        if (!y || !m || !d) return iso;
+        return `${m}月${d}日(${'日月火水木金土'[new Date(y, m - 1, d).getDay()]})`;
+      }
+
+      async function init() {
+        const params = new URLSearchParams(location.search);
+        const id = (params.get('id') || '').trim();
+        const date = (params.get('date') || '').trim();
+        const style = (params.get('style') || '').trim();
+
+        let endpoint = '';
+        if (id) {
+          endpoint = `/api/horoscope?id=${encodeURIComponent(id)}`;
+        } else if (date && style) {
+          endpoint = `/api/horoscope?date=${encodeURIComponent(date)}&style=${encodeURIComponent(style)}`;
+        } else {
+          endpoint = `/api/horoscope?date=${encodeURIComponent(date || todayISO())}`;
+        }
+
+        try {
+          const res = await fetch(endpoint);
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || '占いの読み込みに失敗しました');
+
+          const label = data.date_label || fmtDate(data.target_date || date || todayISO());
+          dateEl.textContent = label;
+          if (label) document.title = `${label} 今日の星座占い`;
+
+          if (!data.content) {
+            statusEl.textContent = '本日の星座占いはまだ準備中です。少し時間をおいてから再度アクセスしてください。';
+            return;
+          }
+
+          statusEl.classList.add('hidden');
+          bodyEl.textContent = data.content;
+          bodyEl.classList.remove('hidden');
+          actionsEl.classList.remove('hidden');
+        } catch (err) {
+          statusEl.textContent = err.message;
+        }
+      }
+
+      document.getElementById('copyBodyBtn').addEventListener('click', async () => {
+        if (await copyText(bodyEl.textContent)) showToast('占いテキストをコピーしました！');
+      });
+
+      document.getElementById('copyPageUrlBtn').addEventListener('click', async () => {
+        if (await copyText(location.href)) showToast('このページのURLをコピーしました！');
+      });
+
+      init();
+    })();
+  </script>
+</body>
+</html>
