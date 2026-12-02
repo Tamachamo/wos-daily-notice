@@ -13,10 +13,17 @@
     tempEvents: [],
     tempSeq: 1,
     sel: {},
-    lastText: ''
+    lastText: '',
+    horoscopeShareId: '',
+    horoscopeSavedText: ''
   };
 
-  const views = { create: $('view-create'), preview: $('view-preview'), admin: $('view-admin') };
+  const views = {
+    create: $('view-create'),
+    preview: $('view-preview'),
+    horoscope: $('view-horoscope'),
+    admin: $('view-admin')
+  };
   const tabBtns = document.querySelectorAll('.tab-btn[data-view]');
   const copyShareBtn = $('copyShareUrlBtn') || $('copyAllianceUrlBtn');
 
@@ -92,6 +99,8 @@
 
   const currentAlliance = () => state.alliances.find((a) => a.id === state.allianceId) || state.alliances[0] || null;
   const shareUrlOf = (al) => (al?.share_token ? `${location.origin}/?share=${encodeURIComponent(al.share_token)}` : '');
+  const horoscopeUrlOf = (shareId) => (shareId ? `${location.origin}/horoscope?id=${encodeURIComponent(shareId)}` : '');
+  const fixedHoroscopeUrl = () => `${location.origin}/horoscope`;
 
   const makeHandle = () => {
     const s = document.createElement('span');
@@ -216,6 +225,120 @@
     });
   };
 
+  // ===== 星座占い（独立タブ・Workers AI + 共有URL発行） =====
+  const updateHoroscopeShareUI = () => {
+    const bar = $('horoscopeShareBar');
+    const link = $('horoscopeShareLink');
+    const saveBtn = $('saveHoroscopeEditBtn');
+    const ta = $('horoscopeText');
+    if (!bar || !link) return;
+
+    const url = horoscopeUrlOf(state.horoscopeShareId);
+    const curText = (ta?.value || '').trim();
+    const isDirty = curText.length > 0 && curText !== state.horoscopeSavedText.trim();
+
+    if (url) {
+      bar.classList.remove('hidden');
+      link.href = url;
+      link.textContent = url;
+    } else if (isDirty) {
+      bar.classList.remove('hidden');
+      link.removeAttribute('href');
+      link.textContent = '（保存すると共有URLが発行されます）';
+    } else {
+      bar.classList.add('hidden');
+    }
+
+    if (saveBtn) {
+      saveBtn.classList.toggle('hidden', !isDirty);
+      saveBtn.textContent = url ? '💾 編集をURL先へ反映' : '💾 保存してURL発行';
+    }
+  };
+
+  const loadCachedHoroscope = async () => {
+    const ta = $('horoscopeText');
+    const meta = $('horoscopeMeta');
+    if (!ta) return;
+    const date = $('horoscopeDate')?.value || todayISO();
+    const style = $('horoscopeStyle')?.value || 'ranking';
+    try {
+      const d = await api(`/api/horoscope?date=${encodeURIComponent(date)}&style=${encodeURIComponent(style)}`);
+      ta.value = d.content || '';
+      state.horoscopeShareId = d.share_id || '';
+      state.horoscopeSavedText = d.content || '';
+      updateHoroscopeShareUI();
+      if (meta) {
+        meta.textContent = d.cached
+          ? `✅ ${fmtDate(date)}の保存済み占いを読み込みました（共有URL発行済み）`
+          : '「✨ 占いを生成」を押すと、今日の星座占いを作成して共有URLを発行します。';
+      }
+    } catch {
+      state.horoscopeShareId = '';
+      state.horoscopeSavedText = '';
+      updateHoroscopeShareUI();
+    }
+  };
+
+  const generateHoroscope = async (force = false) => {
+    const genBtn = $('generateHoroscopeBtn');
+    const regenBtn = $('regenHoroscopeBtn');
+    const ta = $('horoscopeText');
+    const meta = $('horoscopeMeta');
+    if (!ta) return;
+
+    const date = $('horoscopeDate')?.value || todayISO();
+    const dateLabel = fmtDate(date);
+    const style = $('horoscopeStyle')?.value || 'ranking';
+
+    if (genBtn) genBtn.disabled = true;
+    if (regenBtn) regenBtn.disabled = true;
+    if (meta) meta.textContent = '✨ Workers AIが今日の星座占いを執筆中...';
+
+    try {
+      const d = await api('/api/horoscope', 'POST', { date, dateLabel, style, force });
+      ta.value = d.content || '';
+      state.horoscopeShareId = d.share_id || '';
+      state.horoscopeSavedText = d.content || '';
+      updateHoroscopeShareUI();
+      if (meta) {
+        meta.textContent = d.cached
+          ? `✅ ${dateLabel}の保存済み占いを読み込みました`
+          : `✨ ${dateLabel}の星座占いを生成＆共有URLを発行しました`;
+      }
+      showToast(d.cached ? '保存済みの占いを読み込みました' : '占いを生成＆共有URLを発行しました！');
+    } catch (err) {
+      if (meta) meta.textContent = `⚠️ 生成エラー: ${err.message}`;
+      alert(err.message);
+    } finally {
+      if (genBtn) genBtn.disabled = false;
+      if (regenBtn) regenBtn.disabled = false;
+    }
+  };
+
+  const saveHoroscopeEdit = async () => {
+    const ta = $('horoscopeText');
+    const btn = $('saveHoroscopeEditBtn');
+    const content = (ta?.value || '').trim();
+    if (!content) return;
+
+    const date = $('horoscopeDate')?.value || todayISO();
+    const dateLabel = fmtDate(date);
+    const style = $('horoscopeStyle')?.value || 'ranking';
+
+    if (btn) btn.disabled = true;
+    try {
+      const d = await api('/api/horoscope', 'PUT', { date, dateLabel, style, content });
+      state.horoscopeShareId = d.share_id || state.horoscopeShareId;
+      state.horoscopeSavedText = content;
+      updateHoroscopeShareUI();
+      showToast('共有URLの占い内容を更新しました！');
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+
   // ===== 大項目の並び替え =====
   const applySectionOrder = (order) => {
     state.sectionOrder = normOrder(order);
@@ -224,16 +347,16 @@
     const map = new Map();
     box.querySelectorAll(':scope > .section-card').forEach((c) => map.set(c.dataset.sectionKey, c));
 
-    state.sectionOrder.forEach((key, idx) => {
+    const visibleKeys = state.sectionOrder.filter((k) => map.has(k));
+    visibleKeys.forEach((key, idx) => {
       const card = map.get(key);
-      if (!card) return;
       box.appendChild(card);
       const num = card.querySelector('.section-num');
       if (num) num.textContent = `${idx + 2}.`;
       const up = card.querySelector('.section-move-btn[data-dir="-1"]');
       const dn = card.querySelector('.section-move-btn[data-dir="1"]');
       if (up) up.disabled = idx === 0;
-      if (dn) dn.disabled = idx === state.sectionOrder.length - 1;
+      if (dn) dn.disabled = idx === visibleKeys.length - 1;
     });
   };
 
@@ -334,19 +457,16 @@
     const selEl = $('allianceSelect');
     if (selEl) {
       selEl.innerHTML = '';
-      state.alliances.forEach((al) => {
-        const o = new Option(al.name, al.id, false, al.id === state.allianceId);
-        selEl.appendChild(o);
-      });
+      state.alliances.forEach((al) => selEl.appendChild(new Option(al.name, al.id, false, al.id === state.allianceId)));
     }
 
     const copySel = $('copyFromAllianceSelect');
     if (copySel) {
       copySel.innerHTML = '';
       copySel.appendChild(new Option('空の状態から作成', ''));
-      state.alliances.forEach((al) => {
-        copySel.appendChild(new Option(`「${al.name}」のイベントをコピー`, al.id, false, al.id === state.allianceId));
-      });
+      state.alliances.forEach((al) =>
+        copySel.appendChild(new Option(`「${al.name}」のイベントをコピー`, al.id, false, al.id === state.allianceId))
+      );
     }
 
     const list = $('allianceManageList');
@@ -633,7 +753,7 @@
     state.tempEvents.forEach((ev) => list.appendChild(buildEventRow(ev, true)));
   };
 
-  // ===== 通知テキスト組み立て =====
+  // ===== 通知テキスト組み立て（占いは含めない） =====
   const buildNoticeText = () => {
     const trimBlock = (v) => {
       const t = (v || '').replace(/^\s*\n+|\n+\s*$/g, '');
@@ -762,7 +882,12 @@
   };
 
   // ===== イベント登録 =====
-  tabBtns.forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+  tabBtns.forEach((b) =>
+    b.addEventListener('click', () => {
+      switchView(b.dataset.view);
+      if (b.dataset.view === 'horoscope') loadCachedHoroscope();
+    })
+  );
   $('allianceSelect')?.addEventListener('change', (e) => switchAlliance(e.target.value));
 
   copyShareBtn?.addEventListener('click', async () => {
@@ -811,6 +936,30 @@
 
   $('noticeDate')?.addEventListener('change', () => {
     if ($('datePreview')) $('datePreview').textContent = fmtDate($('noticeDate').value);
+  });
+
+  // 独立した占いタブのイベント
+  $('horoscopeDate')?.addEventListener('change', () => {
+    if ($('horoscopeDatePreview')) $('horoscopeDatePreview').textContent = fmtDate($('horoscopeDate').value);
+    loadCachedHoroscope();
+  });
+  $('horoscopeStyle')?.addEventListener('change', loadCachedHoroscope);
+  $('horoscopeText')?.addEventListener('input', updateHoroscopeShareUI);
+  $('generateHoroscopeBtn')?.addEventListener('click', () => generateHoroscope(false));
+  $('regenHoroscopeBtn')?.addEventListener('click', () => generateHoroscope(true));
+  $('saveHoroscopeEditBtn')?.addEventListener('click', saveHoroscopeEdit);
+  $('copyHoroscopeBtn')?.addEventListener('click', async () => {
+    const t = ($('horoscopeText')?.value || '').trim();
+    if (!t) return alert('先に「✨ 占いを生成」を押してください。');
+    if (await copyText(t)) showToast('占い本文をコピーしました！');
+  });
+  $('copyHoroscopeUrlBtn')?.addEventListener('click', async () => {
+    const u = horoscopeUrlOf(state.horoscopeShareId);
+    if (!u) return alert('先に「✨ 占いを生成」または保存を行ってください。');
+    if (await copyText(u)) showToast('占いの共有URLをコピーしました！');
+  });
+  $('copyFixedHoroscopeUrlBtn')?.addEventListener('click', async () => {
+    if (await copyText(fixedHoroscopeUrl())) showToast('毎日固定URLをコピーしました！');
   });
 
   $('uncheckAllBtn')?.addEventListener('click', () => {
@@ -1038,9 +1187,19 @@
 
   // ===== 初期化 =====
   const init = async () => {
+    const today = todayISO();
     if ($('noticeDate')) {
-      $('noticeDate').value = todayISO();
-      if ($('datePreview')) $('datePreview').textContent = fmtDate($('noticeDate').value);
+      $('noticeDate').value = today;
+      if ($('datePreview')) $('datePreview').textContent = fmtDate(today);
+    }
+    if ($('horoscopeDate')) {
+      $('horoscopeDate').value = today;
+      if ($('horoscopeDatePreview')) $('horoscopeDatePreview').textContent = fmtDate(today);
+    }
+    if ($('horoscopeFixedLink')) {
+      const fixed = fixedHoroscopeUrl();
+      $('horoscopeFixedLink').href = fixed;
+      $('horoscopeFixedLink').textContent = fixed;
     }
 
     bindDragSort($('sortableSections'), {
@@ -1078,17 +1237,18 @@
       if (state.isShare) {
         if (!state.alliances[0]) return showShareError('無効な共有URLです。管理者に最新のURLを確認してください。');
         await switchAlliance(state.alliances[0].id, true);
-        return;
+      } else {
+        const urlId = params.get('alliance');
+        let savedId = null;
+        try { savedId = localStorage.getItem(LAST_KEY); } catch {}
+        const target =
+          state.alliances.find((a) => a.id === urlId)?.id ||
+          state.alliances.find((a) => a.id === savedId)?.id ||
+          state.alliances[0]?.id ||
+          'default';
+        await switchAlliance(target, true);
       }
-      const urlId = params.get('alliance');
-      let savedId = null;
-      try { savedId = localStorage.getItem(LAST_KEY); } catch {}
-      const target =
-        state.alliances.find((a) => a.id === urlId)?.id ||
-        state.alliances.find((a) => a.id === savedId)?.id ||
-        state.alliances[0]?.id ||
-        'default';
-      await switchAlliance(target, true);
+      await loadCachedHoroscope();
     } catch (err) {
       if (state.isShare) showShareError(err.message);
       else {
