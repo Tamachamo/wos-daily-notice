@@ -1,7 +1,9 @@
-const CACHE_NAME = 'wos-notice-v2';
+const CACHE_NAME = 'wos-notice-v5';
 const APP_SHELL = [
   '/',
   '/index.html',
+  '/horoscope',
+  '/horoscope.html',
   '/style.css',
   '/app.js',
   '/manifest.json',
@@ -29,12 +31,10 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // GET以外・他ドメイン・API通信はキャッシュせずそのまま通す
   if (event.request.method !== 'GET') return;
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // 画面ファイルはネットワーク優先（オフライン時のみキャッシュ）
   event.respondWith(
     fetch(event.request)
       .then((res) => {
