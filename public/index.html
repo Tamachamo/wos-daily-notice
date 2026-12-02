@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/style.css?v=5" />
 </head>
 <body>
   <header class="app-header">
@@ -19,6 +19,7 @@
       <h1>❄️ ホワサバ 同盟通知メーカー</h1>
       <nav class="nav-tabs" aria-label="画面切替">
         <button type="button" class="tab-btn active" data-view="create">📝 通知作成</button>
+        <button type="button" class="tab-btn" data-view="horoscope">🔮 星座占い</button>
         <button type="button" class="tab-btn" data-view="admin">⚙️ イベント管理</button>
         <button type="button" id="installAppBtn" class="tab-btn install-btn hidden">📲 アプリ化</button>
       </nav>
@@ -227,7 +228,62 @@
       </div>
     </section>
 
-    <!-- ========== 3. イベントマスタ管理画面 ========== -->
+    <!-- ========== 3. 星座占い作成画面（通知とは完全独立） ========== -->
+    <section id="view-horoscope" class="view">
+      <div class="card">
+        <h2 class="section-title">🔮 今日の星座占い作成（通知とは別枠）</h2>
+        <p class="hint">朝のテレビ番組風の星座占いをCloudflare Workers AI（完全無料枠）で作成し、閲覧専用の共有URLを発行します。</p>
+
+        <div class="date-row" style="margin-bottom: 12px;">
+          <input type="date" id="horoscopeDate" class="input" />
+          <span id="horoscopeDatePreview" class="date-badge"></span>
+        </div>
+
+        <div class="horoscope-controls">
+          <select id="horoscopeStyle" class="select horoscope-style-select" aria-label="占いスタイル">
+            <option value="ranking">朝のテレビ番組風（12星座ランキング）</option>
+            <option value="compact">ショート版（TOP3＆12位・短め）</option>
+            <option value="wos">ホワサバ風アレンジ（12星座）</option>
+          </select>
+          <button type="button" id="generateHoroscopeBtn" class="btn btn-primary btn-sm">✨ 占いを生成</button>
+          <button type="button" id="regenHoroscopeBtn" class="btn btn-ghost btn-sm" title="新しく作り直す（共有URLは維持）">🔄 作り直す</button>
+          <button type="button" id="copyHoroscopeBtn" class="btn btn-secondary btn-sm">📋 本文コピー</button>
+        </div>
+
+        <!-- この占い専用の共有URLバー -->
+        <div id="horoscopeShareBar" class="horoscope-share-bar hidden">
+          <div class="horoscope-share-info">
+            <span class="horoscope-share-label">🔗 今回の共有URL：</span>
+            <a id="horoscopeShareLink" href="#" target="_blank" rel="noopener" class="horoscope-share-link"></a>
+          </div>
+          <div class="horoscope-share-actions">
+            <button type="button" id="copyHoroscopeUrlBtn" class="btn btn-primary btn-xs">URLコピー</button>
+            <button type="button" id="saveHoroscopeEditBtn" class="btn btn-secondary btn-xs hidden">💾 編集をURL先へ反映</button>
+          </div>
+        </div>
+
+        <!-- 毎日自動で今日分が開く固定URL -->
+        <div class="horoscope-share-bar horoscope-fixed-bar">
+          <div class="horoscope-share-info">
+            <span class="horoscope-share-label fixed-label">📌 毎日固定URL：</span>
+            <a id="horoscopeFixedLink" href="/horoscope" target="_blank" rel="noopener" class="horoscope-share-link"></a>
+          </div>
+          <div class="horoscope-share-actions">
+            <button type="button" id="copyFixedHoroscopeUrlBtn" class="btn btn-ghost btn-xs">固定URLコピー</button>
+          </div>
+        </div>
+
+        <p id="horoscopeMeta" class="hint">「✨ 占いを生成」を押すと、今日の星座占いを作成して共有URLを発行します。</p>
+        <textarea
+          id="horoscopeText"
+          class="textarea preview-textarea"
+          rows="15"
+          placeholder="ここに朝のテレビ番組風の星座占いが生成されます（手動で微調整してURL先へ反映することもできます）"
+        ></textarea>
+      </div>
+    </section>
+
+    <!-- ========== 4. イベントマスタ管理画面 ========== -->
     <section id="view-admin" class="view">
       <div class="card">
         <div class="section-header-row">
@@ -432,6 +488,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=5"></script>
 </body>
 </html>
