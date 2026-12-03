@@ -19,6 +19,17 @@ function getTodayJST() {
   return now.toISOString().slice(0, 10);
 }
 
+function formatMonthDay(date, dateLabel) {
+  const m = String(date || '').match(/^(\d{4})-0?(\d{1,2})-0?(\d{1,2})$/);
+  if (m) {
+    return `${Number(m[2])}月${Number(m[3])}日`;
+  }
+  return String(dateLabel || '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/（[^）]*）/g, '')
+    .trim();
+}
+
 async function ensureSchema(db) {
   if (schemaReady || !db) return;
 
@@ -62,51 +73,87 @@ async function ensureSchema(db) {
   schemaReady = true;
 }
 
-function buildMessages(dateLabel, style) {
+function buildMessages(monthDay, style) {
+  const titleLine = `${monthDay}🐔朝刊chamo🌟星座占い🌟`;
+
   const system = [
     'あなたは日本の朝のテレビ情報番組（「めざましテレビ」や「ZIP!」のような明るくテンポの良い番組）の星座占いコーナー担当です。',
     '必ず自然な日本語のみで回答してください。',
     'Markdown記号（**、*、#、` など）は絶対に使わないでください。',
     '前置き（「承知しました」など）や後書きは一切書かず、そのまま表示・コピーできる占い本文だけを出力してください。',
-    '12星座（おひつじ座、おうし座、ふたご座、かに座、しし座、おとめ座、てんびん座、さそり座、いて座、やぎ座、みずがめ座、うお座）の重複や抜けがないようにしてください。'
+    '12星座（おひつじ座、おうし座、ふたご座、かに座、しし座、おとめ座、てんびん座、さそり座、いて座、やぎ座、みずがめ座、うお座）の重複や抜けがないようにし、1位から12位のすべての順位に必ずラッキーアイテムを付けてください。'
   ].join('\n');
 
   let user = '';
   if (style === 'compact') {
-    user = `対象日：${dateLabel}
-以下の形式で、朝のテレビ番組風のショート版星座占い（250〜380文字程度）を作ってください。
+    user = `以下の形式で、朝のテレビ番組風のショート版星座占いを作ってください。
+1位〜3位と12位のすべての順位に必ず「🎁 ラッキーアイテム：〇〇」を入れてください。
 
-🔮 ${dateLabel} 今日の星座占い ☀️
-👑 1位：〇〇座（明るい運勢コメント＋ラッキーアイテム）
-🥈 2位：〇〇座（前向きなひとこと）
-🥉 3位：〇〇座（前向きなひとこと）
+${titleLine}
+
+👑 1位：〇〇座
+（明るい運勢コメント）
+🎁 ラッキーアイテム：〇〇
+
+🥈 2位：〇〇座
+（前向きなひとこと）
+🎁 ラッキーアイテム：〇〇
+
+🥉 3位：〇〇座
+（前向きなひとこと）
+🎁 ラッキーアイテム：〇〇
+
 ━━━━━━━━━━
-💦 12位：〇〇座（やさしいフォロー＋運気アップのラッキーアクション）
-✨ 今日のラッキーカラー：〇〇
+💦 12位：〇〇座
+（やさしいフォロー＋運気アップのコツ）
+🎁 ラッキーアイテム：〇〇
 
 最後に元気が出る朝のひとことを1行添えてください。`;
   } else if (style === 'wos') {
-    user = `対象日：${dateLabel}
-朝のテレビ番組のノリで、ゲーム「ホワイトアウト・サバイバル」（雪原、採集、加速、集結、英雄ガチャ、砦戦、同盟チャット等）の小ネタを軽く混ぜた12星座ランキング占いを作ってください。
+    user = `朝のテレビ番組のノリで、ゲーム「ホワイトアウト・サバイバル」（雪原、採集、加速、集結、英雄ガチャ、砦戦、同盟チャット等）の小ネタを軽く混ぜた12星座ランキング占いを作ってください。
 
-形式：
-・先頭に「🔮 ${dateLabel} 今日の雪原・星座占い ❄️☀️」
-・1位〜12位まで全12星座を漏れなく並べる（1〜3位は👑🥈🥉、12位は💦、4〜11位は数字）
-・1位と12位には2行程度でコメントと「ラッキーアクション」を添える
-・4〜11位は「4位 〇〇座：短いひとこと」のように1行でテンポよくまとめる
+【厳守フォーマット】
+1行目は必ず以下の題名そのままにすること：
+${titleLine}
+
+・1位〜12位まで全12星座を漏れなく並べる（1位は👑、2位は🥈、3位は🥉、4〜11位は数字、12位は💦）
+・1位から12位のすべての順位に、番組風の運勢コメントと「🎁 ラッキーアイテム：〇〇」を必ず記載する
 ・最後に「今日も雪原でよい一日を！」風の明るい締めの1行を入れる`;
   } else {
-    user = `対象日：${dateLabel}
-朝のテレビ番組風の12星座ランキング占いを作ってください。
+    user = `朝のテレビ番組風の12星座ランキング占いを作ってください。
 
-形式：
-・先頭に「🔮 ${dateLabel} 今日の星座占い ☀️」
-・1位〜12位まで全12星座を漏れなく並べる
-・👑 1位：〇〇座 → 番組ナレーション風の明るい運勢コメント（1〜2文）＋「🎁 ラッキーアイテム：〇〇」
-・🥈 2位、🥉 3位 → 各1行で前向きなひとこと
-・4位〜11位 → 「4位 〇〇座：短いひとこと」の形式で1行ずつ簡潔に
-・💦 12位：〇〇座 → やさしく励ますひとこと＋「🍀 運気アップのコツ：〇〇」
-・最後に朝の番組らしい元気な締めのひとことを1行添える`;
+【厳守フォーマット】
+1行目は必ず以下の題名そのままにすること：
+${titleLine}
+
+2行目以降は1位〜12位まで全12星座を漏れなく並べ、**すべての順位（1位〜12位）**に運勢コメントと「🎁 ラッキーアイテム：〇〇」を必ず入れてください。
+
+出力例：
+${titleLine}
+
+👑 1位：〇〇座
+番組ナレーション風の明るい運勢コメント（1〜2文）
+🎁 ラッキーアイテム：〇〇
+
+🥈 2位：〇〇座
+前向きなひとこと
+🎁 ラッキーアイテム：〇〇
+
+🥉 3位：〇〇座
+前向きなひとこと
+🎁 ラッキーアイテム：〇〇
+
+4位：〇〇座
+短いひとこと
+🎁 ラッキーアイテム：〇〇
+
+（5位〜11位も同じ形式で1星座ずつすべて出力し、必ず🎁 ラッキーアイテムを付ける）
+
+💦 12位：〇〇座
+やさしく励ますひとこと＋運気アップのコツ
+🎁 ラッキーアイテム：〇〇
+
+最後に朝の番組らしい元気な締めのひとことを1行添えてください。`;
   }
 
   return [
@@ -142,13 +189,13 @@ async function runWorkersAI(ai, model, messages) {
     ? {
         messages,
         temperature: 0.9,
-        max_completion_tokens: 1400,
+        max_completion_tokens: 2200,
         chat_template_kwargs: { enable_thinking: false }
       }
     : {
         messages,
         temperature: 0.9,
-        max_tokens: 1200
+        max_tokens: 2200
       };
 
   const res = await ai.run(model, params);
@@ -220,6 +267,7 @@ export async function onRequestPost({ request, env }) {
     const body = await request.json();
     const date = String(body.date || getTodayJST()).trim();
     const dateLabel = String(body.dateLabel || date).trim();
+    const monthDay = formatMonthDay(date, dateLabel);
     const style = ['ranking', 'compact', 'wos'].includes(body.style) ? body.style : 'ranking';
     const force = Boolean(body.force);
     const cacheKey = `${date}_${style}`;
@@ -250,7 +298,7 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
-    const messages = buildMessages(dateLabel, style);
+    const messages = buildMessages(monthDay, style);
     const primary = (env.WORKERS_AI_MODEL || PRIMARY_MODEL).trim();
     let usedModel = primary;
     let content = '';
