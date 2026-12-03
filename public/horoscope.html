@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🔮 今日の星座占い</title>
+  <title>🐔朝刊chamo🌟星座占い🌟</title>
   <meta name="theme-color" content="#0f172a" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <style>
@@ -51,11 +51,12 @@
     }
     .hero h1 {
       margin: 0;
-      font-size: 1.35rem;
+      font-size: 1.25rem;
+      word-break: keep-all;
     }
     .hero-date {
       margin: 6px 0 0;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       color: #bae6fd;
       font-weight: 700;
     }
@@ -130,8 +131,8 @@
 <body>
   <main class="wrap">
     <header class="hero">
-      <div class="hero-tag">MORNING HOROSCOPE</div>
-      <h1>🔮 今日の星座占い</h1>
+      <div class="hero-tag">MORNING CHAKAN CHAMO</div>
+      <h1 id="heroTitle">🐔朝刊chamo🌟星座占い🌟</h1>
       <p id="dateLabel" class="hero-date"></p>
     </header>
     <section class="card">
@@ -147,6 +148,7 @@
 
   <script>
     (() => {
+      const titleEl = document.getElementById('heroTitle');
       const dateEl = document.getElementById('dateLabel');
       const statusEl = document.getElementById('statusMsg');
       const bodyEl = document.getElementById('horoscopeBody');
@@ -195,6 +197,12 @@
         return `${m}月${d}日(${'日月火水木金土'[new Date(y, m - 1, d).getDay()]})`;
       }
 
+      function fmtMonthDay(iso, fallbackLabel) {
+        const m = String(iso || '').match(/^(\d{4})-0?(\d{1,2})-0?(\d{1,2})$/);
+        if (m) return `${Number(m[2])}月${Number(m[3])}日`;
+        return String(fallbackLabel || '').replace(/\([^)]*\)/g, '').replace(/（[^）]*）/g, '').trim();
+      }
+
       async function init() {
         const params = new URLSearchParams(location.search);
         const id = (params.get('id') || '').trim();
@@ -215,9 +223,14 @@
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || '占いの読み込みに失敗しました');
 
-          const label = data.date_label || fmtDate(data.target_date || date || todayISO());
+          const targetIso = data.target_date || date || todayISO();
+          const label = data.date_label || fmtDate(targetIso);
+          const monthDay = fmtMonthDay(targetIso, label);
+          const fullTitle = `${monthDay}🐔朝刊chamo🌟星座占い🌟`;
+
+          titleEl.textContent = fullTitle;
           dateEl.textContent = label;
-          if (label) document.title = `${label} 今日の星座占い`;
+          document.title = fullTitle;
 
           if (!data.content) {
             statusEl.textContent = '本日の星座占いはまだ準備中です。少し時間をおいてから再度アクセスしてください。';
