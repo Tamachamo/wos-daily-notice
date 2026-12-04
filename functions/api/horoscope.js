@@ -1,5 +1,5 @@
-const PRIMARY_MODEL = '@cf/google/gemma-4-26b-a4b-it';
-const FALLBACK_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
+const PRIMARY_MODEL = 'gemini-4-hydrogen';
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_DAILY_LIMIT = 10;
 let schemaReady = false;
 
@@ -73,10 +73,10 @@ async function ensureSchema(db) {
   schemaReady = true;
 }
 
-function buildMessages(monthDay, style) {
+function buildPromptData(monthDay, style) {
   const titleLine = `${monthDay}🐔朝刊chamo🌟星座占い🌟`;
 
-  const system = [
+  const systemText = [
     'あなたは日本の朝のテレビ情報番組（「めざましテレビ」や「ZIP!」のような明るくテンポの良い番組）の星座占いコーナー担当です。',
     '必ず自然な日本語のみで回答してください。',
     'Markdown記号（**、*、#、` など）は絶対に使わないでください。',
@@ -84,9 +84,9 @@ function buildMessages(monthDay, style) {
     '12星座（おひつじ座、おうし座、ふたご座、かに座、しし座、おとめ座、てんびん座、さそり座、いて座、やぎ座、みずがめ座、うお座）の重複や抜けがないようにし、1位から12位のすべての順位に必ずラッキーアイテムを付けてください。'
   ].join('\n');
 
-  let user = '';
+  let userText = '';
   if (style === 'compact') {
-    user = `以下の形式で、朝のテレビ番組風のショート版星座占いを作ってください。
+    userText = `以下の形式で、朝のテレビ番組風のショート版星座占いを作ってください。
 1位〜3位と12位のすべての順位に必ず「🎁 ラッキーアイテム：〇〇」を入れてください。
 
 ${titleLine}
@@ -110,7 +110,7 @@ ${titleLine}
 
 最後に元気が出る朝のひとことを1行添えてください。`;
   } else if (style === 'wos') {
-    user = `朝のテレビ番組のノリで、ゲーム「ホワイトアウト・サバイバル」（雪原、採集、加速、集結、英雄ガチャ、砦戦、同盟チャット等）の小ネタを軽く混ぜた12星座ランキング占いを作ってください。
+    userText = `朝のテレビ番組のノリで、ゲーム「ホワイトアウト・サバイバル」（雪原、採集、加速、集結、英雄ガチャ、砦戦、同盟チャット等）の小ネタを軽く混ぜた12星座ランキング占いを作ってください。
 
 【厳守フォーマット】
 1行目は必ず以下の題名そのままにすること：
@@ -120,13 +120,13 @@ ${titleLine}
 ・1位から12位のすべての順位に、番組風の運勢コメントと「🎁 ラッキーアイテム：〇〇」を必ず記載する
 ・最後に「今日も雪原でよい一日を！」風の明るい締めの1行を入れる`;
   } else {
-    user = `朝のテレビ番組風の12星座ランキング占いを作ってください。
+    userText = `朝のテレビ番組風の12星座ランキング占いを作ってください。
 
 【厳守フォーマット】
 1行目は必ず以下の題名そのままにすること：
 ${titleLine}
 
-2行目以降は1位〜12位まで全12星座を漏れなく並べ、**すべての順位（1位〜12位）**に運勢コメントと「🎁 ラッキーアイテム：〇〇」を必ず入れてください。
+2行目以降は1位〜12位まで全12星座を漏れなく並べ、すべての順位（1位〜12位）に運勢コメントと「🎁 ラッキーアイテム：〇〇」を必ず入れてください。
 
 出力例：
 ${titleLine}
@@ -156,22 +156,7 @@ ${titleLine}
 最後に朝の番組らしい元気な締めのひとことを1行添えてください。`;
   }
 
-  return [
-    { role: 'system', content: system },
-    { role: 'user', content: user }
-  ];
-}
-
-function extractAiText(result) {
-  if (!result) return '';
-  if (typeof result === 'string') return result.trim();
-  if (typeof result.response === 'string') return result.response.trim();
-  const choice = result.choices?.[0]?.message?.content;
-  if (typeof choice === 'string') return choice.trim();
-  if (Array.isArray(choice)) {
-    return choice.map((p) => p?.text || '').join('').trim();
-  }
-  return '';
+  return { systemText, userText };
 }
 
 function cleanOutput(text) {
@@ -183,24 +168,40 @@ function cleanOutput(text) {
     .trim();
 }
 
-async function runWorkersAI(ai, model, messages) {
-  const isOpenAICompatReasoning = model.includes('gemma-4') || model.includes('glm-');
-  const params = isOpenAICompatReasoning
-    ? {
-        messages,
-        temperature: 0.9,
-        max_completion_tokens: 2200,
-        chat_template_kwargs: { enable_thinking: false }
+async function runGeminiAPI(apiKey, model, { systemText, userText }) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: systemText }]
+      },
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: userText }]
+        }
+      ],
+      generationConfig: {
+        temperature: 0.95,
+        maxOutputTokens: 2400
       }
-    : {
-        messages,
-        temperature: 0.9,
-        max_tokens: 2200
-      };
+    })
+  });
 
-  const res = await ai.run(model, params);
-  const text = cleanOutput(extractAiText(res));
-  if (!text) throw new Error('AIの生成結果が空でした');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = data?.error?.message || `Gemini APIエラー (HTTP ${res.status})`;
+    throw new Error(msg);
+  }
+
+  const rawText = (data?.candidates?.[0]?.content?.parts || [])
+    .map((p) => p?.text || '')
+    .join('');
+
+  const text = cleanOutput(rawText);
+  if (!text) throw new Error('Geminiの生成結果が空でした');
   return text;
 }
 
@@ -256,9 +257,9 @@ export async function onRequestGet({ request, env }) {
 }
 
 export async function onRequestPost({ request, env }) {
-  if (!env.AI) {
+  if (!env.GEMINI_API_KEY) {
     return jsonResponse(
-      { error: 'Cloudflare Pagesのバインディング設定で Workers AI（変数名：AI）を追加してください' },
+      { error: 'Cloudflare Pagesの環境変数 GEMINI_API_KEY を設定してください' },
       500
     );
   }
@@ -298,18 +299,18 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
-    const messages = buildMessages(monthDay, style);
-    const primary = (env.WORKERS_AI_MODEL || PRIMARY_MODEL).trim();
+    const promptData = buildPromptData(monthDay, style);
+    const primary = (env.GEMINI_MODEL || PRIMARY_MODEL).trim();
     let usedModel = primary;
     let content = '';
 
     try {
-      content = await runWorkersAI(env.AI, primary, messages);
+      content = await runGeminiAPI(env.GEMINI_API_KEY, primary, promptData);
     } catch (firstErr) {
       if (primary !== FALLBACK_MODEL) {
         usedModel = FALLBACK_MODEL;
         try {
-          content = await runWorkersAI(env.AI, FALLBACK_MODEL, messages);
+          content = await runGeminiAPI(env.GEMINI_API_KEY, FALLBACK_MODEL, promptData);
         } catch (secondErr) {
           throw new Error(`主モデル(${primary}): ${firstErr.message} / 予備モデル(${FALLBACK_MODEL}): ${secondErr.message}`);
         }
