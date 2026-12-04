@@ -1,6 +1,9 @@
-const PRIMARY_MODEL = 'gemini-4-hydrogen';
-const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
-const DEFAULT_DAILY_LIMIT = 10;
+const FREE_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemma-4-26b-a4b-it'
+];
+const DEFAULT_DAILY_LIMIT = 15;
 let schemaReady = false;
 
 function jsonResponse(data, status = 200) {
@@ -170,24 +173,23 @@ function cleanOutput(text) {
 
 async function runGeminiAPI(apiKey, model, { systemText, userText }) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const isGemma = model.startsWith('gemma-');
+
+  const payload = isGemma
+    ? {
+        contents: [{ role: 'user', parts: [{ text: `${systemText}\n\n${userText}` }] }],
+        generationConfig: { temperature: 0.95, maxOutputTokens: 2400 }
+      }
+    : {
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents: [{ role: 'user', parts: [{ text: userText }] }],
+        generationConfig: { temperature: 0.95, maxOutputTokens: 2400 }
+      };
+
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: systemText }]
-      },
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: userText }]
-        }
-      ],
-      generationConfig: {
-        temperature: 0.95,
-        maxOutputTokens: 2400
-      }
-    })
+    body: JSON.stringify(payload)
   });
 
   const data = await res.json().catch(() => ({}));
@@ -300,23 +302,27 @@ export async function onRequestPost({ request, env }) {
     }
 
     const promptData = buildPromptData(monthDay, style);
-    const primary = (env.GEMINI_MODEL || PRIMARY_MODEL).trim();
-    let usedModel = primary;
-    let content = '';
+    const customModel = (env.GEMINI_MODEL || '').trim();
+    const candidates = customModel
+      ? [customModel, ...FREE_MODELS.filter((m) => m !== customModel)]
+      : FREE_MODELS;
 
-    try {
-      content = await runGeminiAPI(env.GEMINI_API_KEY, primary, promptData);
-    } catch (firstErr) {
-      if (primary !== FALLBACK_MODEL) {
-        usedModel = FALLBACK_MODEL;
-        try {
-          content = await runGeminiAPI(env.GEMINI_API_KEY, FALLBACK_MODEL, promptData);
-        } catch (secondErr) {
-          throw new Error(`主モデル(${primary}): ${firstErr.message} / 予備モデル(${FALLBACK_MODEL}): ${secondErr.message}`);
-        }
-      } else {
-        throw firstErr;
+    let usedModel = '';
+    let content = '';
+    const errors = [];
+
+    for (const model of candidates) {
+      try {
+        content = await runGeminiAPI(env.GEMINI_API_KEY, model, promptData);
+        usedModel = model;
+        break;
+      } catch (err) {
+        errors.push(`${model}: ${err.message}`);
       }
+    }
+
+    if (!content) {
+      throw new Error(errors.join(' / '));
     }
 
     const shareId = existingShareId || generateShareId();
