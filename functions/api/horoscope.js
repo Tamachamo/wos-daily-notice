@@ -227,7 +227,7 @@ function extractRankingFromText(rawText) {
     }
   }
 
-  // 3. 見つかった星座数が少ない場合、本文中の出現順でも補完（例：ランキング表がHTMLタグで分断されている場合）
+  // 3. 見つかった星座数が少ない場合、本文中の出現順でも補完
   if (used.size < 4) {
     const orderedFound = [];
     const seqRe = new RegExp(`(${ALL_ALIAS_PATTERN})`, 'g');
@@ -271,13 +271,11 @@ async function loadRecentHistory(db, excludeDate) {
   (results || []).forEach((row, rowIdx) => {
     const text = String(row.content || '');
 
-    // ラッキーアイテム抽出
     for (const m of text.matchAll(/ラッキーアイテム[：:]\s*([^\n\r]+)/g)) {
       const item = m[1].trim();
       if (item) usedItems.add(item);
     }
 
-    // 順位抽出（直近7件を偏り補正に使う）
     if (rowIdx < 7) {
       const { slots } = extractRankingFromText(text);
       slots.forEach((z, idx) => {
@@ -285,7 +283,6 @@ async function loadRecentHistory(db, excludeDate) {
       });
     }
 
-    // 直近5日分のコメントフレーズ抽出
     if (rowIdx < 5) {
       const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       for (const line of lines) {
@@ -309,7 +306,9 @@ async function loadRecentHistory(db, excludeDate) {
 
 // 欠けている順位を、直近7日間の履歴から偏りが出ないように補完
 function completeRankingFairly(partialSlots, rankHistory) {
-  const slots = [...partialSlots];
+  const slots = Array.isArray(partialSlots) ? [...partialSlots] : new Array(12).fill('');
+  while (slots.length < 12) slots.push('');
+
   const used = new Set(slots.filter(Boolean));
   const remaining = secureShuffle(ALL_ZODIACS.filter((z) => !used.has(z)));
 
@@ -317,7 +316,6 @@ function completeRankingFairly(partialSlots, rankHistory) {
     if (slots[i]) continue;
     const targetRank = i + 1;
 
-    // 過去7日で同じ順位・隣接順位になっていない星座を優先
     remaining.sort((a, b) => {
       const histA = rankHistory[a] || [];
       const histB = rankHistory[b] || [];
@@ -417,13 +415,13 @@ async function searchWebHoroscopes(monthDay) {
 
   const seen = new Set();
   const merged = [];
-  for (const list of results) {
+  outer: for (const list of results) {
     for (const it of list) {
       const k = it.title.slice(0, 28);
       if (seen.has(k)) continue;
       seen.add(k);
       merged.push(it);
-      if (merged.length >= 12) return merged;
+      if (merged.length >= 12) break outer;
     }
   }
 
@@ -451,7 +449,6 @@ function enforceRankingAndUniqueItems(rawText, fixedRanking, style, usedItems) {
   const maxRank = style === 'compact' ? 4 : 12;
 
   for (const line of lines) {
-    // 順位見出し行の星座を確定順位に統一
     const rankMatch = line.match(/^(👑\s*1位|🥈\s*2位|🥉\s*3位|💦\s*12位|\d+位)[：:\s]*(.+)$/);
     if (rankMatch && rankIdx < maxRank) {
       const targetZodiac = style === 'compact' && rankIdx === 3
@@ -470,7 +467,6 @@ function enforceRankingAndUniqueItems(rawText, fixedRanking, style, usedItems) {
       continue;
     }
 
-    // ラッキーアイテム行の重複チェック＆自動差し替え
     const itemMatch = line.match(/^(🎁\s*ラッキーアイテム[：:]\s*)(.+)$/);
     if (itemMatch) {
       const currentItem = itemMatch[2].trim();
@@ -795,7 +791,7 @@ export async function onRequestPost({ request, env }) {
         return jsonResponse({ error: '順位を取得する占いサイトのURLを入力してください。' }, 400);
       }
       const fetched = await fetchFromCustomUrl(sourceUrl);
-      partialSlots = fetched.slots;
+      partialSlots = fetched.slots || [];
       sourceLabel = `指定URL (${fetched.hostLabel} / ${fetched.matchedCount}星座抽出)`;
     } else if (sourceMode === 'paste_rank') {
       if (!sourceText) {
@@ -805,14 +801,14 @@ export async function onRequestPost({ request, env }) {
       if (parsed.matchedCount === 0) {
         return jsonResponse({ error: '貼り付けたテキストから12星座の名前が見つかりませんでした。' }, 400);
       }
-      partialSlots = parsed.slots;
+      partialSlots = parsed.slots || [];
       sourceLabel = `貼り付け順位反映 (${parsed.matchedCount}星座抽出)`;
     } else if (sourceMode === 'fair_shuffle') {
       sourceLabel = '均等ローテーション（偏り補正）';
     } else {
       const webRes = await searchWebHoroscopes(monthDay);
-      partialSlots = webRes.slots;
-      sourceLabel = webRes.matchedCount > 0
+      partialSlots = Array.isArray(webRes?.slots) ? webRes.slots : [];
+      sourceLabel = (webRes?.matchedCount || 0) > 0
         ? `Webランキング反映 (${webRes.matchedCount}星座抽出)`
         : 'Web検索＋均等ローテーション';
     }
