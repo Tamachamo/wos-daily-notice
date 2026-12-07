@@ -225,7 +225,13 @@
     });
   };
 
-  // ===== 星座占い（独立タブ・Workers AI + 共有URL発行） =====
+  // ===== 星座占い（順位指定＋重複ゼロ） =====
+  const updateHoroscopeSourceUI = () => {
+    const mode = $('horoscopeSourceMode')?.value || 'auto_web';
+    $('horoscopeUrlArea')?.classList.toggle('hidden', mode !== 'custom_url');
+    $('horoscopePasteArea')?.classList.toggle('hidden', mode !== 'paste_rank');
+  };
+
   const updateHoroscopeShareUI = () => {
     const bar = $('horoscopeShareBar');
     const link = $('horoscopeShareLink');
@@ -269,7 +275,7 @@
       updateHoroscopeShareUI();
       if (meta) {
         meta.textContent = d.cached
-          ? `✅ ${fmtDate(date)}の保存済み占いを読み込みました（共有URL発行済み）`
+          ? `✅ ${fmtDate(date)}の保存済み占いを読み込みました（順位元：${d.source_label || '保存済み'}）`
           : '「✨ 占いを生成」を押すと、今日の星座占いを作成して共有URLを発行します。';
       }
     } catch {
@@ -289,25 +295,36 @@
     const date = $('horoscopeDate')?.value || todayISO();
     const dateLabel = fmtDate(date);
     const style = $('horoscopeStyle')?.value || 'ranking';
+    const sourceMode = $('horoscopeSourceMode')?.value || 'auto_web';
+    const sourceUrl = ($('horoscopeSourceUrl')?.value || '').trim();
+    const sourceText = ($('horoscopeSourceText')?.value || '').trim();
 
     if (genBtn) genBtn.disabled = true;
     if (regenBtn) regenBtn.disabled = true;
-    if (meta) meta.textContent = '✨ Workers AIが今日の星座占いを執筆中...';
+    if (meta) meta.textContent = '✨ 順位の取得と、過去履歴とかぶらない占い文章・アイテムを作成中...';
 
     try {
-      const d = await api('/api/horoscope', 'POST', { date, dateLabel, style, force });
+      const d = await api('/api/horoscope', 'POST', {
+        date,
+        dateLabel,
+        style,
+        sourceMode,
+        sourceUrl,
+        sourceText,
+        force
+      });
       ta.value = d.content || '';
       state.horoscopeShareId = d.share_id || '';
       state.horoscopeSavedText = d.content || '';
       updateHoroscopeShareUI();
       if (meta) {
         meta.textContent = d.cached
-          ? `✅ ${dateLabel}の保存済み占いを読み込みました`
-          : `✨ ${dateLabel}の星座占いを生成＆共有URLを発行しました`;
+          ? `✅ ${dateLabel}の保存済み占いを読み込みました（${d.source_label || '保存済み'}）`
+          : `✨ ${dateLabel}の占いを生成しました（${d.source_label || '完了'}）`;
       }
       showToast(d.cached ? '保存済みの占いを読み込みました' : '占いを生成＆共有URLを発行しました！');
     } catch (err) {
-      if (meta) meta.textContent = `⚠️ 生成エラー: ${err.message}`;
+      if (meta) meta.textContent = `⚠️ エラー: ${err.message}`;
       alert(err.message);
     } finally {
       if (genBtn) genBtn.disabled = false;
@@ -943,6 +960,7 @@
     if ($('horoscopeDatePreview')) $('horoscopeDatePreview').textContent = fmtDate($('horoscopeDate').value);
     loadCachedHoroscope();
   });
+  $('horoscopeSourceMode')?.addEventListener('change', updateHoroscopeSourceUI);
   $('horoscopeStyle')?.addEventListener('change', loadCachedHoroscope);
   $('horoscopeText')?.addEventListener('input', updateHoroscopeShareUI);
   $('generateHoroscopeBtn')?.addEventListener('click', () => generateHoroscope(false));
@@ -1201,6 +1219,7 @@
       $('horoscopeFixedLink').href = fixed;
       $('horoscopeFixedLink').textContent = fixed;
     }
+    updateHoroscopeSourceUI();
 
     bindDragSort($('sortableSections'), {
       handleSel: '.section-drag-handle',
