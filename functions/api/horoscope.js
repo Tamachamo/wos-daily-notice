@@ -192,8 +192,10 @@ function extractRankingFromText(rawText) {
 
   // 1. 「1位〜12位」「👑」「🥈」「🥉」「最下位」等の明示的な順位表記を優先抽出
   const rankPatterns = [
-    { rank: 1, re: new RegExp(`(?:👑|第?1位|１位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') }, { rank: 2, re: new RegExp(`(?:🥈\vert{}第?2位\vert{}２位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') },
-    { rank: 3, re: new RegExp(`(?:🥉|第?3位|３位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') }, { rank: 12, re: new RegExp(`(?:💦\vert{}最下位\vert{}第?12位\vert{}１２位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') }
+    { rank: 1, re: new RegExp(`(?:👑|第?1位|１位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') },
+    { rank: 2, re: new RegExp(`(?:🥈|第?2位|２位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') },
+    { rank: 3, re: new RegExp(`(?:🥉|第?3位|３位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') },
+    { rank: 12, re: new RegExp(`(?:💦|最下位|第?12位|１２位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') }
   ];
   for (let r = 4; r <= 11; r++) {
     rankPatterns.push({
@@ -215,7 +217,20 @@ function extractRankingFromText(rawText) {
   }
 
   // 2. 逆順パターン（〇〇座 1位 など）
-  const revRe = new RegExp(`(${ALL_ALIAS_PATTERN})[^\\n。]{0,10}?(?:第?(1[0-2]\vert{}[1-9])位\vert{}最下位)`, 'g'); for (const m of text.matchAll(revRe)) { const z = normalizeZodiacToken(m[1]); const r = m[2] ? Number(m[2]) : 12; if (z && r >= 1 && r <= 12 && !slots[r - 1] && !used.has(z)) { slots[r - 1] = z; used.add(z); } }  // 3. 見つかった星座数が少ない場合、本文中の出現順でも補完（例：ランキング表がHTMLタグで分断されている場合） if (used.size < 4) { const orderedFound = []; const seqRe = new RegExp(`(${ALL_ALIAS_PATTERN})`, 'g');
+  const revRe = new RegExp(`(${ALL_ALIAS_PATTERN})[^\\n。]{0,10}?(?:第?(1[0-2]|[1-9])位|最下位)`, 'g');
+  for (const m of text.matchAll(revRe)) {
+    const z = normalizeZodiacToken(m[1]);
+    const r = m[2] ? Number(m[2]) : 12;
+    if (z && r >= 1 && r <= 12 && !slots[r - 1] && !used.has(z)) {
+      slots[r - 1] = z;
+      used.add(z);
+    }
+  }
+
+  // 3. 見つかった星座数が少ない場合、本文中の出現順でも補完（例：ランキング表がHTMLタグで分断されている場合）
+  if (used.size < 4) {
+    const orderedFound = [];
+    const seqRe = new RegExp(`(${ALL_ALIAS_PATTERN})`, 'g');
     for (const m of text.matchAll(seqRe)) {
       const z = normalizeZodiacToken(m[1]);
       if (z && !orderedFound.includes(z)) orderedFound.push(z);
@@ -341,9 +356,115 @@ async function fetchWithTimeout(url, timeoutMs = 5500) {
         'Accept-Language': 'ja,en-US;q=0.7,en;q=0.3'
       }
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`); return await res.text(); } finally { clearTimeout(timer); } }  async function fetchFromCustomUrl(targetUrl) { let parsed; try { parsed = new URL(targetUrl); } catch { throw new Error('指定されたURLの形式が正しくありません（https://... から入力してください）'); } if (!['http:', 'https:'].includes(parsed.protocol)) { throw new Error('http または https のURLを指定してください'); }  const html = await fetchWithTimeout(parsed.toString(), 6500); const plain = decodeHtml(html); const { slots, matchedCount } = extractRankingFromText(plain);  if (matchedCount === 0) { throw new Error('指定URLのページから12星座の順位を読み取れませんでした（ログイン必須やJS描画専用ページの可能性があります）。「ランキング貼り付け」モードをお試しください。'); }  return { slots, matchedCount, hostLabel: parsed.hostname }; }  async function searchWebHoroscopes(monthDay) { const queries = [ `https://www.bing.com/news/search?q=${encodeURIComponent(`${monthDay} 12星座占い ランキング`)}&format=rss&mkt=ja-JP`,
-    `https://www.bing.com/news/search?q=${encodeURIComponent('今日の運勢 12星座占い 1位 12位')}&format=rss&mkt=ja-JP`, `https://news.google.com/rss/search?q=${encodeURIComponent(`${monthDay} 星座占い ランキング`)}&hl=ja&gl=JP&ceid=JP:ja`,
-    `https://news.google.com/rss/search?q=${encodeURIComponent('今日の12星座占い ランキング')}&hl=ja&gl=JP&ceid=JP:ja` ];  const results = await Promise.all( queries.map(async (u) => { try { const xml = await fetchWithTimeout(u, 4500); const items = []; for (const m of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) { const title = decodeHtml((m[1].match(/<title\b[^>]*>([\s\S]*?)<\/title>/i) \vert{}\vert{} [])[1] \vert{}\vert{} ''); const desc = decodeHtml((m[1].match(/<description\b[^>]*>([\s\S]*?)<\/description>/i) \vert{}\vert{} [])[1] \vert{}\vert{} ''); if (title) items.push({ title, snippet: desc.slice(0, 220) }); if (items.length >= 8) break; } return items; } catch { return []; } }) );  const seen = new Set(); const merged = []; for (const list of results) { for (const it of list) { const k = it.title.slice(0, 28); if (seen.has(k)) continue; seen.add(k); merged.push(it); if (merged.length >= 12) return merged; } }  const combinedText = merged.map((it) => `${it.title} ${it.snippet}`).join('\n'); const { slots, matchedCount } = extractRankingFromText(combinedText); return { items: merged, slots, matchedCount }; }  // ===== 出力の重複防止（アイテム＆順位を100\%保証） ===== function pickFreshItem(usedItems, seedOffset = 0) { const candidates = secureShuffle(LUCKY_ITEM_POOL); for (const item of candidates) { if (!usedItems.has(item)) { usedItems.add(item); return item; } } return LUCKY_ITEM_POOL[seedOffset \% LUCKY_ITEM_POOL.length]; }  function enforceRankingAndUniqueItems(rawText, fixedRanking, style, usedItems) { const lines = String(rawText \vert{}\vert{} '').split(/\r?\n/); const result = []; let rankIdx = 0; const maxRank = style === 'compact' ? 4 : 12;  for (const line of lines) { // 順位見出し行の星座を確定順位に統一 const rankMatch = line.match(/^(👑\s*1位\vert{}🥈\s*2位\vert{}🥉\s*3位\vert{}💦\s*12位\vert{}\d+位)[：:\s]*(.+)$/); if (rankMatch && rankIdx < maxRank) { const targetZodiac = style === 'compact' && rankIdx === 3 ? fixedRanking[11] : fixedRanking[rankIdx]; const prefix = style === 'compact' && rankIdx === 3 ? '💦 12位' : rankIdx === 0 ? '👑 1位' : rankIdx === 1 ? '🥈 2位' : rankIdx === 2 ? '🥉 3位' : rankIdx === 11 ? '💦 12位' : `${rankIdx + 1}位`;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchFromCustomUrl(targetUrl) {
+  let parsed;
+  try {
+    parsed = new URL(targetUrl);
+  } catch {
+    throw new Error('指定されたURLの形式が正しくありません（https://... から入力してください）');
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error('http または https のURLを指定してください');
+  }
+
+  const html = await fetchWithTimeout(parsed.toString(), 6500);
+  const plain = decodeHtml(html);
+  const { slots, matchedCount } = extractRankingFromText(plain);
+
+  if (matchedCount === 0) {
+    throw new Error('指定URLのページから12星座の順位を読み取れませんでした（ログイン必須やJS描画専用ページの可能性があります）。「ランキング貼り付け」モードをお試しください。');
+  }
+
+  return {
+    slots,
+    matchedCount,
+    hostLabel: parsed.hostname
+  };
+}
+
+async function searchWebHoroscopes(monthDay) {
+  const queries = [
+    `https://www.bing.com/news/search?q=${encodeURIComponent(`${monthDay} 12星座占い ランキング`)}&format=rss&mkt=ja-JP`,
+    `https://www.bing.com/news/search?q=${encodeURIComponent('今日の運勢 12星座占い 1位 12位')}&format=rss&mkt=ja-JP`,
+    `https://news.google.com/rss/search?q=${encodeURIComponent(`${monthDay} 星座占い ランキング`)}&hl=ja&gl=JP&ceid=JP:ja`,
+    `https://news.google.com/rss/search?q=${encodeURIComponent('今日の12星座占い ランキング')}&hl=ja&gl=JP&ceid=JP:ja`
+  ];
+
+  const results = await Promise.all(
+    queries.map(async (u) => {
+      try {
+        const xml = await fetchWithTimeout(u, 4500);
+        const items = [];
+        for (const m of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+          const title = decodeHtml((m[1].match(/<title\b[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
+          const desc = decodeHtml((m[1].match(/<description\b[^>]*>([\s\S]*?)<\/description>/i) || [])[1] || '');
+          if (title) items.push({ title, snippet: desc.slice(0, 220) });
+          if (items.length >= 8) break;
+        }
+        return items;
+      } catch {
+        return [];
+      }
+    })
+  );
+
+  const seen = new Set();
+  const merged = [];
+  for (const list of results) {
+    for (const it of list) {
+      const k = it.title.slice(0, 28);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      merged.push(it);
+      if (merged.length >= 12) return merged;
+    }
+  }
+
+  const combinedText = merged.map((it) => `${it.title} ${it.snippet}`).join('\n');
+  const { slots, matchedCount } = extractRankingFromText(combinedText);
+  return { items: merged, slots, matchedCount };
+}
+
+// ===== 出力の重複防止（アイテム＆順位を100%保証） =====
+function pickFreshItem(usedItems, seedOffset = 0) {
+  const candidates = secureShuffle(LUCKY_ITEM_POOL);
+  for (const item of candidates) {
+    if (!usedItems.has(item)) {
+      usedItems.add(item);
+      return item;
+    }
+  }
+  return LUCKY_ITEM_POOL[seedOffset % LUCKY_ITEM_POOL.length];
+}
+
+function enforceRankingAndUniqueItems(rawText, fixedRanking, style, usedItems) {
+  const lines = String(rawText || '').split(/\r?\n/);
+  const result = [];
+  let rankIdx = 0;
+  const maxRank = style === 'compact' ? 4 : 12;
+
+  for (const line of lines) {
+    // 順位見出し行の星座を確定順位に統一
+    const rankMatch = line.match(/^(👑\s*1位|🥈\s*2位|🥉\s*3位|💦\s*12位|\d+位)[：:\s]*(.+)$/);
+    if (rankMatch && rankIdx < maxRank) {
+      const targetZodiac = style === 'compact' && rankIdx === 3
+        ? fixedRanking[11]
+        : fixedRanking[rankIdx];
+      const prefix =
+        style === 'compact' && rankIdx === 3
+          ? '💦 12位'
+          : rankIdx === 0 ? '👑 1位'
+          : rankIdx === 1 ? '🥈 2位'
+          : rankIdx === 2 ? '🥉 3位'
+          : rankIdx === 11 ? '💦 12位'
+          : `${rankIdx + 1}位`;
       result.push(`${prefix}：${targetZodiac}`);
       rankIdx++;
       continue;
@@ -371,11 +492,28 @@ async function fetchWithTimeout(url, timeoutMs = 5500) {
 
 // ===== プロンプト構築 =====
 function buildPrompt(date, monthDay, style, fixedRanking, usedItems, recentPhrases) {
-  const titleLine = `${monthDay}🐔朝刊chamo🌟星座占い🌟`; const theme = getThemeForDate(date);  const rankingSpec = style === 'compact' ? [ `👑 1位：${fixedRanking[0]}`,
-        `🥈 2位：${fixedRanking[1]}`, `🥉 3位：${fixedRanking[2]}`,
-        `💦 12位：${fixedRanking[11]}` ].join('\n') : fixedRanking.map((z, idx) => { const label = idx === 0 ? `👑 1位：${z}` :
-          idx === 1 ? `🥈 2位：${z}` : idx === 2 ? `🥉 3位：${z}` :
-          idx === 11 ? `💦 12位：${z}` : `${idx + 1}位：${z}`; return label; }).join('\n');  const ngItemsList = Array.from(usedItems).slice(-40).join('、'); const ngPhrasesList = recentPhrases.slice(0, 12).map((p) => `・「${p}」`).join('\n');
+  const titleLine = `${monthDay}🐔朝刊chamo🌟星座占い🌟`;
+  const theme = getThemeForDate(date);
+
+  const rankingSpec = style === 'compact'
+    ? [
+        `👑 1位：${fixedRanking[0]}`,
+        `🥈 2位：${fixedRanking[1]}`,
+        `🥉 3位：${fixedRanking[2]}`,
+        `💦 12位：${fixedRanking[11]}`
+      ].join('\n')
+    : fixedRanking.map((z, idx) => {
+        const label =
+          idx === 0 ? `👑 1位：${z}` :
+          idx === 1 ? `🥈 2位：${z}` :
+          idx === 2 ? `🥉 3位：${z}` :
+          idx === 11 ? `💦 12位：${z}` :
+          `${idx + 1}位：${z}`;
+        return label;
+      }).join('\n');
+
+  const ngItemsList = Array.from(usedItems).slice(-40).join('、');
+  const ngPhrasesList = recentPhrases.slice(0, 12).map((p) => `・「${p}」`).join('\n');
 
   const systemText = [
     'あなたは日本の朝のテレビ情報番組（「めざましテレビ」や「ZIP!」のような明るくテンポの良い番組）の星座占いコーナー担当です。',
