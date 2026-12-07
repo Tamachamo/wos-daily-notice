@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <link rel="stylesheet" href="/style.css?v=5" />
+  <link rel="stylesheet" href="/style.css?v=7" />
 </head>
 <body>
   <header class="app-header">
@@ -231,16 +231,46 @@
     <!-- ========== 3. 星座占い作成画面（通知とは完全独立） ========== -->
     <section id="view-horoscope" class="view">
       <div class="card">
-        <h2 class="section-title">🔮 今日の星座占い作成（通知とは別枠）</h2>
-        <p class="hint">朝のテレビ番組風の星座占いをCloudflare Workers AI（完全無料枠）で作成し、閲覧専用の共有URLを発行します。</p>
+        <h2 class="section-title">🔮 朝刊chamo🌟星座占い🌟 作成</h2>
+        <p class="hint">指定した占いの順位をベースに、直近14日間とかぶらない文章・ラッキーアイテムを自動作成します。</p>
 
         <div class="date-row" style="margin-bottom: 12px;">
           <input type="date" id="horoscopeDate" class="input" />
           <span id="horoscopeDatePreview" class="date-badge"></span>
         </div>
 
+        <!-- 順位の決め方（占い指定） -->
+        <div class="horoscope-source-box">
+          <label for="horoscopeSourceMode" class="label">🎯 順位の決め方（占いの指定）</label>
+          <select id="horoscopeSourceMode" class="select">
+            <option value="auto_web">🌐 Webの今日の12星座ランキングから取得（偏り補正付き）</option>
+            <option value="custom_url">🔗 好きな占いサイトのURLを指定して順位を反映</option>
+            <option value="paste_rank">📋 他の占いランキングを貼り付けて順位だけ反映</option>
+            <option value="fair_shuffle">⚖️ 偏りなし均等ローテーション（過去履歴から自動調整）</option>
+          </select>
+
+          <div id="horoscopeUrlArea" class="horoscope-source-sub hidden">
+            <input
+              type="url"
+              id="horoscopeSourceUrl"
+              class="input"
+              placeholder="例：https://fortune.yahoo.co.jp/12astro/ranking.html など占いページのURL"
+            />
+            <p class="hint" style="margin: 4px 0 0;">指定ページのHTMLから1位〜12位の星座順を読み取り、朝刊chamo仕様の文章とアイテムを付けます。</p>
+          </div>
+
+          <div id="horoscopePasteArea" class="horoscope-source-sub hidden">
+            <textarea
+              id="horoscopeSourceText"
+              class="textarea"
+              rows="4"
+              placeholder="他の占いサイトやSNSからコピーした12星座ランキングをそのまま貼り付けてください（順位だけ抜き出して文章とアイテムは新しく作成します）"
+            ></textarea>
+          </div>
+        </div>
+
         <div class="horoscope-controls">
-          <select id="horoscopeStyle" class="select horoscope-style-select" aria-label="占いスタイル">
+          <select id="horoscopeStyle" class="select horoscope-style-select" aria-label="出力スタイル">
             <option value="ranking">朝のテレビ番組風（12星座ランキング）</option>
             <option value="compact">ショート版（TOP3＆12位・短め）</option>
             <option value="wos">ホワサバ風アレンジ（12星座）</option>
@@ -277,8 +307,8 @@
         <textarea
           id="horoscopeText"
           class="textarea preview-textarea"
-          rows="15"
-          placeholder="ここに朝のテレビ番組風の星座占いが生成されます（手動で微調整してURL先へ反映することもできます）"
+          rows="16"
+          placeholder="ここに朝刊chamoの星座占いが生成されます（手動で微調整してURL先へ反映することもできます）"
         ></textarea>
       </div>
     </section>
@@ -488,6 +518,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=5"></script>
+  <script src="/app.js?v=7"></script>
 </body>
 </html>
