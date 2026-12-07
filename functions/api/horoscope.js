@@ -7,11 +7,61 @@ const GEMINI_FREE_MODELS = [
   'gemini-3.8-flash',
   'gemma-4-26b-a4b-it'
 ];
-const ALL_ZODIACS = [
-  'おひつじ座', 'おうし座', 'ふたご座', 'かに座',
-  'しし座', 'おとめ座', 'てんびん座', 'さそり座',
-  'いて座', 'やぎ座', 'みずがめ座', 'うお座'
+
+const ZODIAC_MASTER = [
+  { name: 'おひつじ座', aliases: ['おひつじ座', '牡羊座', 'おひつじ', '牡羊'] },
+  { name: 'おうし座', aliases: ['おうし座', '牡牛座', 'おうし', '牡牛'] },
+  { name: 'ふたご座', aliases: ['ふたご座', '双子座', 'ふたご', '双子'] },
+  { name: 'かに座', aliases: ['かに座', '蟹座', 'かに', '蟹'] },
+  { name: 'しし座', aliases: ['しし座', '獅子座', 'しし', '獅子'] },
+  { name: 'おとめ座', aliases: ['おとめ座', '乙女座', 'おとめ', '乙女'] },
+  { name: 'てんびん座', aliases: ['てんびん座', '天秤座', 'てんびん', '天秤'] },
+  { name: 'さそり座', aliases: ['さそり座', '蠍座', 'さそり', '蠍'] },
+  { name: 'いて座', aliases: ['いて座', '射手座', 'いて', '射手'] },
+  { name: 'やぎ座', aliases: ['やぎ座', '山羊座', 'やぎ', '山羊'] },
+  { name: 'みずがめ座', aliases: ['みずがめ座', '水瓶座', 'みずがめ', '水瓶'] },
+  { name: 'うお座', aliases: ['うお座', '魚座', 'うお', '魚'] }
 ];
+const ALL_ZODIACS = ZODIAC_MASTER.map((z) => z.name);
+
+const LUCKY_ITEM_POOL = [
+  '白いマグカップ', 'ミントタブレット', 'ハンドクリーム', '青いボールペン', '温かいカフェラテ',
+  '白スニーカー', 'ポケットティッシュ', 'レモン炭酸水', 'アナログ腕時計', 'ワイヤレスイヤホン',
+  'ビターチョコレート', '方眼メモ帳', 'チェック柄ハンカチ', '透明クリアファイル', 'ステンレスボトル',
+  'ほうじ茶ラテ', 'リップクリーム', 'トートバッグ', '折り畳み傘', '柑橘系アロマ',
+  'キーホルダー', '付箋セット', 'キャラメルマキアート', 'ネックピロー', 'スマホスタンド',
+  'フルーツグミ', '木のコースター', '眼鏡クリーナー', '緑茶ペットボトル', 'エコバッグ',
+  '缶バッジ', 'ストール', 'はちみつレモン', 'デスクライト', 'ジェルペン',
+  '塩キャラメル', 'ルームソックス', 'ミニタオル', 'アップルティー', 'ブックカバー',
+  'クリアポーチ', 'ドライフルーツ', '木製スプーン', '炭酸水ボトル', '目薬',
+  'マカロン', 'パスケース', 'クッション', 'アールグレイ紅茶', 'イヤホンケース',
+  'ミックスナッツ', 'ガラスコップ', 'マスクケース', 'カフェオレ', 'ノートPCケース',
+  'ラムネ菓子', '日焼け止め', '観葉植物', 'ココア', 'マスキングテープ',
+  'チーズケーキ', 'ヘアゴム', '湯呑み', 'ジャスミン茶', '充電ケーブル',
+  'クッキー缶', 'スリッパ', '領収書ホルダー', 'オレンジジュース', 'ミニ鏡',
+  'カヌレ', 'デニムジャケット', '小皿', '抹茶ラテ', 'タイマー',
+  'バームクーヘン', 'リュックサック', '温度計', 'スポーツドリンク', 'クリップ',
+  'シュークリーム', 'キャップ帽', '加湿器', 'ウーロン茶', '電卓',
+  'フィナンシェ', 'リストバンド', '花瓶', '生姜湯', '定規',
+  'プリン', 'カーディガン', 'フォトフレーム', 'ゆず茶', 'ホッチキス',
+  'ドーナツ', 'スニーカーソックス', 'アロマキャンドル', 'トマトジュース', '印鑑ケース',
+  'わらび餅', 'パーカー', '砂時計', '豆乳ラテ', 'ケーブルバンド',
+  'たい焼き', 'マフラー', 'マグネット', 'ジンジャーエール', 'ペンケース',
+  '大福', 'ニット帽', '卓上カレンダー', '黒豆茶', 'カードケース',
+  'エクレア', '腕時計バンド', '風鈴', 'ぶどうジュース', '名刺入れ',
+  'ワッフル', 'ショルダーバッグ', '地球儀オブジェ', 'ルイボスティー', 'しおり'
+];
+
+const DAILY_THEMES = [
+  '爽やかな朝のスタートを応援するポジティブな雰囲気',
+  'カフェでほっと一息つくような温かく優しい語り口',
+  '仕事や勉強・作業がテキパキ捗るヒントを盛り込んだ調子',
+  '人間関係やチームワークが楽しくなる明るい切り口',
+  'ちょっとした気分転換や小さな幸せを見つける視点',
+  '直感やひらめきを大切にするワクワク感のある雰囲気',
+  '心と体を整えてマイペースに過ごせる癒やし系トーン'
+];
+
 const DEFAULT_DAILY_LIMIT = 20;
 let schemaReady = false;
 
@@ -33,13 +83,28 @@ function getTodayJST() {
 
 function formatMonthDay(date, dateLabel) {
   const m = String(date || '').match(/^(\d{4})-0?(\d{1,2})-0?(\d{1,2})$/);
-  if (m) {
-    return `${Number(m[2])}月${Number(m[3])}日`;
-  }
+  if (m) return `${Number(m[2])}月${Number(m[3])}日`;
   return String(dateLabel || '')
     .replace(/\([^)]*\)/g, '')
     .replace(/（[^）]*）/g, '')
     .trim();
+}
+
+function getThemeForDate(date) {
+  let n = 0;
+  for (const ch of String(date || '')) n = (n * 17 + ch.charCodeAt(0)) >>> 0;
+  return DAILY_THEMES[n % DAILY_THEMES.length];
+}
+
+function secureShuffle(arr) {
+  const copy = [...arr];
+  const buf = new Uint32Array(copy.length);
+  crypto.getRandomValues(buf);
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = buf[i] % (i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
 }
 
 async function ensureSchema(db) {
@@ -54,6 +119,7 @@ async function ensureSchema(db) {
       style TEXT NOT NULL,
       content TEXT NOT NULL,
       model TEXT NOT NULL DEFAULT '',
+      source_label TEXT NOT NULL DEFAULT '',
       created_at TEXT DEFAULT (datetime('now'))
     )
   `).run();
@@ -73,6 +139,9 @@ async function ensureSchema(db) {
   if (!colNames.has('date_label')) {
     try { await db.prepare("ALTER TABLE horoscopes ADD COLUMN date_label TEXT NOT NULL DEFAULT ''").run(); } catch {}
   }
+  if (!colNames.has('source_label')) {
+    try { await db.prepare("ALTER TABLE horoscopes ADD COLUMN source_label TEXT NOT NULL DEFAULT ''").run(); } catch {}
+  }
 
   await db.prepare(
     "UPDATE horoscopes SET share_id = lower(hex(randomblob(6))) WHERE share_id IS NULL OR share_id = ''"
@@ -85,9 +154,11 @@ async function ensureSchema(db) {
   schemaReady = true;
 }
 
-// ===== Web検索（Bing News RSS + Google News RSS） =====
+// ===== HTML / テキストから12星座順位を抽出 =====
 function decodeHtml(str) {
   return String(str || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&amp;/g, '&')
@@ -102,159 +173,252 @@ function decodeHtml(str) {
     .trim();
 }
 
-async function fetchRss(url) {
+function normalizeZodiacToken(token) {
+  for (const z of ZODIAC_MASTER) {
+    if (z.aliases.includes(token)) return z.name;
+  }
+  return '';
+}
+
+const ALL_ALIAS_PATTERN = ZODIAC_MASTER.flatMap((z) => z.aliases)
+  .sort((a, b) => b.length - a.length)
+  .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  .join('|');
+
+function extractRankingFromText(rawText) {
+  const text = String(rawText || '');
+  const slots = new Array(12).fill('');
+  const used = new Set();
+
+  // 1. 「1位〜12位」「👑」「🥈」「🥉」「最下位」等の明示的な順位表記を優先抽出
+  const rankPatterns = [
+    { rank: 1, re: new RegExp(`(?:👑|第?1位|１位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') }, { rank: 2, re: new RegExp(`(?:🥈\vert{}第?2位\vert{}２位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') },
+    { rank: 3, re: new RegExp(`(?:🥉|第?3位|３位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') }, { rank: 12, re: new RegExp(`(?:💦\vert{}最下位\vert{}第?12位\vert{}１２位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') }
+  ];
+  for (let r = 4; r <= 11; r++) {
+    rankPatterns.push({
+      rank: r,
+      re: new RegExp(`(?:第?${r}位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g')
+    });
+  }
+
+  for (const { rank, re } of rankPatterns) {
+    if (slots[rank - 1]) continue;
+    for (const m of text.matchAll(re)) {
+      const z = normalizeZodiacToken(m[1]);
+      if (z && !used.has(z)) {
+        slots[rank - 1] = z;
+        used.add(z);
+        break;
+      }
+    }
+  }
+
+  // 2. 逆順パターン（〇〇座 1位 など）
+  const revRe = new RegExp(`(${ALL_ALIAS_PATTERN})[^\\n。]{0,10}?(?:第?(1[0-2]\vert{}[1-9])位\vert{}最下位)`, 'g'); for (const m of text.matchAll(revRe)) { const z = normalizeZodiacToken(m[1]); const r = m[2] ? Number(m[2]) : 12; if (z && r >= 1 && r <= 12 && !slots[r - 1] && !used.has(z)) { slots[r - 1] = z; used.add(z); } }  // 3. 見つかった星座数が少ない場合、本文中の出現順でも補完（例：ランキング表がHTMLタグで分断されている場合） if (used.size < 4) { const orderedFound = []; const seqRe = new RegExp(`(${ALL_ALIAS_PATTERN})`, 'g');
+    for (const m of text.matchAll(seqRe)) {
+      const z = normalizeZodiacToken(m[1]);
+      if (z && !orderedFound.includes(z)) orderedFound.push(z);
+    }
+    if (orderedFound.length >= 6) {
+      let ptr = 0;
+      for (let i = 0; i < 12 && ptr < orderedFound.length; i++) {
+        if (!slots[i]) {
+          while (ptr < orderedFound.length && used.has(orderedFound[ptr])) ptr++;
+          if (ptr < orderedFound.length) {
+            slots[i] = orderedFound[ptr];
+            used.add(orderedFound[ptr]);
+            ptr++;
+          }
+        }
+      }
+    }
+  }
+
+  return { slots, matchedCount: used.size };
+}
+
+// ===== 過去の履歴を読み込み（順位の偏り補正＋重複防止用） =====
+async function loadRecentHistory(db, excludeDate) {
+  if (!db) {
+    return { usedItems: new Set(), recentPhrases: [], rankHistory: {} };
+  }
+
+  const { results } = await db.prepare(
+    'SELECT target_date, content FROM horoscopes WHERE target_date != ? ORDER BY target_date DESC, created_at DESC LIMIT 14'
+  ).bind(excludeDate).all();
+
+  const usedItems = new Set();
+  const recentPhrases = [];
+  const rankHistory = {};
+  for (const z of ALL_ZODIACS) rankHistory[z] = [];
+
+  (results || []).forEach((row, rowIdx) => {
+    const text = String(row.content || '');
+
+    // ラッキーアイテム抽出
+    for (const m of text.matchAll(/ラッキーアイテム[：:]\s*([^\n\r]+)/g)) {
+      const item = m[1].trim();
+      if (item) usedItems.add(item);
+    }
+
+    // 順位抽出（直近7件を偏り補正に使う）
+    if (rowIdx < 7) {
+      const { slots } = extractRankingFromText(text);
+      slots.forEach((z, idx) => {
+        if (z && rankHistory[z]) rankHistory[z].push(idx + 1);
+      });
+    }
+
+    // 直近5日分のコメントフレーズ抽出
+    if (rowIdx < 5) {
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      for (const line of lines) {
+        if (
+          line.includes('朝刊chamo') ||
+          line.startsWith('🎁') ||
+          /^(👑|🥈|🥉|💦|\d+位)/.test(line) ||
+          line.startsWith('━')
+        ) {
+          continue;
+        }
+        if (line.length >= 10 && recentPhrases.length < 24) {
+          recentPhrases.push(line.slice(0, 36));
+        }
+      }
+    }
+  });
+
+  return { usedItems, recentPhrases, rankHistory };
+}
+
+// 欠けている順位を、直近7日間の履歴から偏りが出ないように補完
+function completeRankingFairly(partialSlots, rankHistory) {
+  const slots = [...partialSlots];
+  const used = new Set(slots.filter(Boolean));
+  const remaining = secureShuffle(ALL_ZODIACS.filter((z) => !used.has(z)));
+
+  for (let i = 0; i < 12; i++) {
+    if (slots[i]) continue;
+    const targetRank = i + 1;
+
+    // 過去7日で同じ順位・隣接順位になっていない星座を優先
+    remaining.sort((a, b) => {
+      const histA = rankHistory[a] || [];
+      const histB = rankHistory[b] || [];
+      const penaltyA =
+        (histA[0] === targetRank ? 10 : 0) +
+        (histA.includes(targetRank) ? 4 : 0) +
+        (targetRank <= 3 && histA[0] <= 3 ? 3 : 0) +
+        (targetRank >= 10 && histA[0] >= 10 ? 3 : 0);
+      const penaltyB =
+        (histB[0] === targetRank ? 10 : 0) +
+        (histB.includes(targetRank) ? 4 : 0) +
+        (targetRank <= 3 && histB[0] <= 3 ? 3 : 0) +
+        (targetRank >= 10 && histB[0] >= 10 ? 3 : 0);
+      return penaltyA - penaltyB;
+    });
+
+    const picked = remaining.shift();
+    if (picked) {
+      slots[i] = picked;
+      used.add(picked);
+    }
+  }
+  return slots;
+}
+
+// ===== Web取得（指定URL または Web検索RSS） =====
+async function fetchWithTimeout(url, timeoutMs = 5500) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; HoroscopeBot/1.0)',
-        'Accept': 'application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8'
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'ja,en-US;q=0.7,en;q=0.3'
       }
     });
-    if (!res.ok) return [];
-    const xml = await res.text();
-    const items = [];
-    const itemMatches = xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi);
-    for (const m of itemMatches) {
-      const block = m[1];
-      const title = decodeHtml((block.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
-      const desc = decodeHtml((block.match(/<description\b[^>]*>([\s\S]*?)<\/description>/i) || [])[1] || '');
-      if (title) {
-        items.push({ title, snippet: desc.slice(0, 220) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`); return await res.text(); } finally { clearTimeout(timer); } }  async function fetchFromCustomUrl(targetUrl) { let parsed; try { parsed = new URL(targetUrl); } catch { throw new Error('指定されたURLの形式が正しくありません（https://... から入力してください）'); } if (!['http:', 'https:'].includes(parsed.protocol)) { throw new Error('http または https のURLを指定してください'); }  const html = await fetchWithTimeout(parsed.toString(), 6500); const plain = decodeHtml(html); const { slots, matchedCount } = extractRankingFromText(plain);  if (matchedCount === 0) { throw new Error('指定URLのページから12星座の順位を読み取れませんでした（ログイン必須やJS描画専用ページの可能性があります）。「ランキング貼り付け」モードをお試しください。'); }  return { slots, matchedCount, hostLabel: parsed.hostname }; }  async function searchWebHoroscopes(monthDay) { const queries = [ `https://www.bing.com/news/search?q=${encodeURIComponent(`${monthDay} 12星座占い ランキング`)}&format=rss&mkt=ja-JP`,
+    `https://www.bing.com/news/search?q=${encodeURIComponent('今日の運勢 12星座占い 1位 12位')}&format=rss&mkt=ja-JP`, `https://news.google.com/rss/search?q=${encodeURIComponent(`${monthDay} 星座占い ランキング`)}&hl=ja&gl=JP&ceid=JP:ja`,
+    `https://news.google.com/rss/search?q=${encodeURIComponent('今日の12星座占い ランキング')}&hl=ja&gl=JP&ceid=JP:ja` ];  const results = await Promise.all( queries.map(async (u) => { try { const xml = await fetchWithTimeout(u, 4500); const items = []; for (const m of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) { const title = decodeHtml((m[1].match(/<title\b[^>]*>([\s\S]*?)<\/title>/i) \vert{}\vert{} [])[1] \vert{}\vert{} ''); const desc = decodeHtml((m[1].match(/<description\b[^>]*>([\s\S]*?)<\/description>/i) \vert{}\vert{} [])[1] \vert{}\vert{} ''); if (title) items.push({ title, snippet: desc.slice(0, 220) }); if (items.length >= 8) break; } return items; } catch { return []; } }) );  const seen = new Set(); const merged = []; for (const list of results) { for (const it of list) { const k = it.title.slice(0, 28); if (seen.has(k)) continue; seen.add(k); merged.push(it); if (merged.length >= 12) return merged; } }  const combinedText = merged.map((it) => `${it.title} ${it.snippet}`).join('\n'); const { slots, matchedCount } = extractRankingFromText(combinedText); return { items: merged, slots, matchedCount }; }  // ===== 出力の重複防止（アイテム＆順位を100\%保証） ===== function pickFreshItem(usedItems, seedOffset = 0) { const candidates = secureShuffle(LUCKY_ITEM_POOL); for (const item of candidates) { if (!usedItems.has(item)) { usedItems.add(item); return item; } } return LUCKY_ITEM_POOL[seedOffset \% LUCKY_ITEM_POOL.length]; }  function enforceRankingAndUniqueItems(rawText, fixedRanking, style, usedItems) { const lines = String(rawText \vert{}\vert{} '').split(/\r?\n/); const result = []; let rankIdx = 0; const maxRank = style === 'compact' ? 4 : 12;  for (const line of lines) { // 順位見出し行の星座を確定順位に統一 const rankMatch = line.match(/^(👑\s*1位\vert{}🥈\s*2位\vert{}🥉\s*3位\vert{}💦\s*12位\vert{}\d+位)[：:\s]*(.+)$/); if (rankMatch && rankIdx < maxRank) { const targetZodiac = style === 'compact' && rankIdx === 3 ? fixedRanking[11] : fixedRanking[rankIdx]; const prefix = style === 'compact' && rankIdx === 3 ? '💦 12位' : rankIdx === 0 ? '👑 1位' : rankIdx === 1 ? '🥈 2位' : rankIdx === 2 ? '🥉 3位' : rankIdx === 11 ? '💦 12位' : `${rankIdx + 1}位`;
+      result.push(`${prefix}：${targetZodiac}`);
+      rankIdx++;
+      continue;
+    }
+
+    // ラッキーアイテム行の重複チェック＆自動差し替え
+    const itemMatch = line.match(/^(🎁\s*ラッキーアイテム[：:]\s*)(.+)$/);
+    if (itemMatch) {
+      const currentItem = itemMatch[2].trim();
+      if (!currentItem || usedItems.has(currentItem)) {
+        const fresh = pickFreshItem(usedItems, rankIdx);
+        result.push(`${itemMatch[1]}${fresh}`);
+      } else {
+        usedItems.add(currentItem);
+        result.push(line);
       }
-      if (items.length >= 8) break;
+      continue;
     }
-    return items;
-  } catch {
-    return [];
-  } finally {
-    clearTimeout(timer);
+
+    result.push(line);
   }
-}
 
-async function searchWebHoroscopes(monthDay) {
-  const queries = [
-    `https://www.bing.com/news/search?q=${encodeURIComponent(`${monthDay} 12星座占い ランキング`)}&format=rss&mkt=ja-JP`,
-    `https://www.bing.com/news/search?q=${encodeURIComponent('今日の運勢 12星座占い 1位 ラッキーアイテム')}&format=rss&mkt=ja-JP`,
-    `https://news.google.com/rss/search?q=${encodeURIComponent(`${monthDay} 星座占い ランキング`)}&hl=ja&gl=JP&ceid=JP:ja`,
-    `https://news.google.com/rss/search?q=${encodeURIComponent('今日の星座占い 1位 12位')}&hl=ja&gl=JP&ceid=JP:ja`
-  ];
-
-  const results = await Promise.all(queries.map(fetchRss));
-  const seen = new Set();
-  const merged = [];
-
-  for (const list of results) {
-    for (const item of list) {
-      const key = item.title.slice(0, 28);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      merged.push(item);
-      if (merged.length >= 12) return merged;
-    }
-  }
-  return merged;
+  return result.join('\n').trim();
 }
 
 // ===== プロンプト構築 =====
-function buildPrompt(monthDay, style, webItems) {
-  const titleLine = `${monthDay}🐔朝刊chamo🌟星座占い🌟`;
-
-  const webContext = webItems.length > 0
-    ? [
-        '【Web検索で取得した本日の実際の星座占い記事・ランキング情報】',
-        ...webItems.map((it, i) => `${i + 1}. ${it.title}${it.snippet ? ` / ${it.snippet}` : ''}`),
-        '',
-        '上記のWeb検索結果に記載されている実際の1位・下位の星座や運勢の傾向・ラッキーアイテムを優先的に取り入れつつ、検索結果に載っていない星座も朝番組らしい自然なコメントとラッキーアイテムで補完してください。'
-      ].join('\n')
-    : '最新の日本の朝の星座占いトレンドを参考に、リアリティのある順位とラッキーアイテムを作成してください。';
+function buildPrompt(date, monthDay, style, fixedRanking, usedItems, recentPhrases) {
+  const titleLine = `${monthDay}🐔朝刊chamo🌟星座占い🌟`; const theme = getThemeForDate(date);  const rankingSpec = style === 'compact' ? [ `👑 1位：${fixedRanking[0]}`,
+        `🥈 2位：${fixedRanking[1]}`, `🥉 3位：${fixedRanking[2]}`,
+        `💦 12位：${fixedRanking[11]}` ].join('\n') : fixedRanking.map((z, idx) => { const label = idx === 0 ? `👑 1位：${z}` :
+          idx === 1 ? `🥈 2位：${z}` : idx === 2 ? `🥉 3位：${z}` :
+          idx === 11 ? `💦 12位：${z}` : `${idx + 1}位：${z}`; return label; }).join('\n');  const ngItemsList = Array.from(usedItems).slice(-40).join('、'); const ngPhrasesList = recentPhrases.slice(0, 12).map((p) => `・「${p}」`).join('\n');
 
   const systemText = [
     'あなたは日本の朝のテレビ情報番組（「めざましテレビ」や「ZIP!」のような明るくテンポの良い番組）の星座占いコーナー担当です。',
     '必ず自然な日本語のみで回答してください。',
     'Markdown記号（**、*、#、` など）は絶対に使わないでください。',
-    '前置き（「承知しました」など）や後書き・URLの羅列は一切書かず、そのまま表示・コピーできる占い本文だけを出力してください。',
-    '12星座（おひつじ座、おうし座、ふたご座、かに座、しし座、おとめ座、てんびん座、さそり座、いて座、やぎ座、みずがめ座、うお座）の重複や抜けがないようにし、1位から12位のすべての順位に必ずラッキーアイテムを付けてください。'
+    '前置き（「承知しました」など）や後書きは一切書かず、そのまま表示・コピーできる占い本文だけを出力してください。',
+    '指定された順位と星座の組み合わせは1つも入れ替えず、完全一致で出力してください。',
+    'すべての順位に必ず「🎁 ラッキーアイテム：〇〇」を付け、12星座すべて異なる具体的なアイテムにしてください。'
   ].join('\n');
 
-  let formatText = '';
-  if (style === 'compact') {
-    formatText = `以下の形式で、朝のテレビ番組風のショート版星座占いを作ってください。
-1位〜3位と12位のすべての順位に必ず「🎁 ラッキーアイテム：〇〇」を入れてください。
+  const antiRepeatBlock = [
+    `【今日の番組トーン・切り口】${theme}`,
+    ngItemsList
+      ? `【使用禁止ラッキーアイテム（直近で使用済みのため絶対に使わないこと）】\n${ngItemsList}`
+      : '',
+    ngPhrasesList
+      ? `【直近で使用した表現（同じ言い回しを避けて新鮮な文章にすること）】\n${ngPhrasesList}`
+      : ''
+  ].filter(Boolean).join('\n\n');
 
-${titleLine}
+  const styleNote = style === 'wos'
+    ? 'ゲーム「ホワイトアウト・サバイバル」（雪原、採集、加速、集結、英雄ガチャ、砦戦、同盟チャット等）の小ネタを番組風の明るいノリで軽く織り交ぜてください。'
+    : '朝のテレビ番組らしく、仕事・勉強・対人・気分転換など日常に寄り添うテンポの良いコメントにしてください。';
 
-👑 1位：〇〇座
-（明るい運勢コメント）
-🎁 ラッキーアイテム：〇〇
+  const userText = `以下の確定順位とフォーマットに厳密に従って、今日の星座占いを作成してください。
+${styleNote}
 
-🥈 2位：〇〇座
-（前向きなひとこと）
-🎁 ラッキーアイテム：〇〇
+${antiRepeatBlock}
 
-🥉 3位：〇〇座
-（前向きなひとこと）
-🎁 ラッキーアイテム：〇〇
+【確定ランキング（この順位と星座を絶対に変更しないこと）】
+${rankingSpec}
 
-━━━━━━━━━━
-💦 12位：〇〇座
-（やさしいフォロー＋運気アップのコツ）
-🎁 ラッキーアイテム：〇〇
+【出力フォーマット】
+1行目：${titleLine}
 
-最後に元気が出る朝のひとことを1行添えてください。`;
-  } else if (style === 'wos') {
-    formatText = `朝のテレビ番組のノリで、ゲーム「ホワイトアウト・サバイバル」（雪原、採集、加速、集結、英雄ガチャ、砦戦、同盟チャット等）の小ネタを軽く混ぜた12星座ランキング占いを作ってください。
+各順位は以下の3行セットで順番に出力する（${style === 'compact' ? '3位と12位の間に ━━━━━━━━━━ を入れる' : '1位〜12位まで全12星座すべて'}）：
+（順位見出し行：上記の確定ランキングそのまま）
+（その星座の今日の運勢コメント1〜2文）
+🎁 ラッキーアイテム：（具体的で重複しないモノ1つ）
 
-【厳守フォーマット】
-1行目は必ず以下の題名そのままにすること：
-${titleLine}
+最後に、朝の番組らしい元気な締めのひとことを1行添えてください。`;
 
-・1位〜12位まで全12星座を漏れなく並べる（1位は👑、2位は🥈、3位は🥉、4〜11位は数字、12位は💦）
-・1位から12位のすべての順位に、番組風の運勢コメントと「🎁 ラッキーアイテム：〇〇」を必ず記載する
-・最後に「今日も雪原でよい一日を！」風の明るい締めの1行を入れる`;
-  } else {
-    formatText = `朝のテレビ番組風の12星座ランキング占いを作ってください。
-
-【厳守フォーマット】
-1行目は必ず以下の題名そのままにすること：
-${titleLine}
-
-2行目以降は1位〜12位まで全12星座を漏れなく並べ、すべての順位（1位〜12位）に運勢コメントと「🎁 ラッキーアイテム：〇〇」を必ず入れてください。
-
-出力例：
-${titleLine}
-
-👑 1位：〇〇座
-番組ナレーション風の明るい運勢コメント（1〜2文）
-🎁 ラッキーアイテム：〇〇
-
-🥈 2位：〇〇座
-前向きなひとこと
-🎁 ラッキーアイテム：〇〇
-
-🥉 3位：〇〇座
-前向きなひとこと
-🎁 ラッキーアイテム：〇〇
-
-4位：〇〇座
-短いひとこと
-🎁 ラッキーアイテム：〇〇
-
-（5位〜11位も同じ形式で1星座ずつすべて出力し、必ず🎁 ラッキーアイテムを付ける）
-
-💦 12位：〇〇座
-やさしく励ますひとこと＋運気アップのコツ
-🎁 ラッキーアイテム：〇〇
-
-最後に朝の番組らしい元気な締めのひとことを1行添えてください。`;
-  }
-
-  return {
-    systemText,
-    userText: `${webContext}\n\n${formatText}`
-  };
+  return { systemText, userText };
 }
 
 function cleanOutput(text) {
@@ -266,7 +430,7 @@ function cleanOutput(text) {
     .trim();
 }
 
-// ===== AI実行（Workers AI → Gemini無料枠） =====
+// ===== AI実行 =====
 async function runWorkersAI(ai, model, { systemText, userText }) {
   const isReasoning = model.includes('gemma-4') || model.includes('glm-');
   const params = isReasoning
@@ -275,8 +439,8 @@ async function runWorkersAI(ai, model, { systemText, userText }) {
           { role: 'system', content: systemText },
           { role: 'user', content: userText }
         ],
-        temperature: 0.85,
-        max_completion_tokens: 2200,
+        temperature: 0.95,
+        max_completion_tokens: 2300,
         chat_template_kwargs: { enable_thinking: false }
       }
     : {
@@ -284,8 +448,8 @@ async function runWorkersAI(ai, model, { systemText, userText }) {
           { role: 'system', content: systemText },
           { role: 'user', content: userText }
         ],
-        temperature: 0.85,
-        max_tokens: 2200
+        temperature: 0.95,
+        max_tokens: 2300
       };
 
   const res = await ai.run(model, params);
@@ -309,12 +473,12 @@ async function runGeminiAPI(apiKey, model, { systemText, userText }) {
   const payload = isGemma
     ? {
         contents: [{ role: 'user', parts: [{ text: `${systemText}\n\n${userText}` }] }],
-        generationConfig: { temperature: 0.85, maxOutputTokens: 2400 }
+        generationConfig: { temperature: 0.95, maxOutputTokens: 2400 }
       }
     : {
         systemInstruction: { parts: [{ text: systemText }] },
         contents: [{ role: 'user', parts: [{ text: userText }] }],
-        generationConfig: { temperature: 0.85, maxOutputTokens: 2400 }
+        generationConfig: { temperature: 0.95, maxOutputTokens: 2400 }
       };
 
   const res = await fetch(endpoint, {
@@ -323,107 +487,67 @@ async function runGeminiAPI(apiKey, model, { systemText, userText }) {
     body: JSON.stringify(payload)
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data?.error?.message || `HTTP ${res.status}`);
-  }
+  if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
   const raw = (data?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || '').join('');
   const text = cleanOutput(raw);
   if (!text) throw new Error('Geminiの出力が空でした');
   return text;
 }
 
-// ===== AI不可時のWeb検索ベース自動組み立て保険 =====
-function buildFallbackFromWeb(date, monthDay, style, webItems) {
+// ===== AI不可時の自動組み立て保険 =====
+function buildFallbackText(monthDay, style, fixedRanking, usedItems) {
   const titleLine = `${monthDay}🐔朝刊chamo🌟星座占い🌟`;
-  const combinedWeb = webItems.map((w) => `${w.title} ${w.snippet}`).join(' ');
-
-  // Web検索結果から1位・下位で言及されている星座を検出
-  let detectedFirst = '';
-  let detectedLast = '';
-  for (const z of ALL_ZODIACS) {
-    const short = z.replace('座', '');
-    if (!detectedFirst && new RegExp(`1位[^。\\n]{0,12}(${z}|${short})|(${z}|${short})[^。\\n]{0,12}1位`).test(combinedWeb)) {
-      detectedFirst = z;
-    }
-    if (!detectedLast && new RegExp(`(12位|最下位)[^。\\n]{0,12}(${z}|${short})|(${z}|${short})[^。\\n]{0,12}(12位|最下位)`).test(combinedWeb)) {
-      detectedLast = z;
-    }
-  }
-
-  // 日付ベースの決定論シャッフル
-  let seed = 0;
-  for (const ch of `${date}_${style}`) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-  const list = [...ALL_ZODIACS];
-  for (let i = list.length - 1; i > 0; i--) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const j = seed % (i + 1);
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-
-  if (detectedFirst) {
-    const idx = list.indexOf(detectedFirst);
-    if (idx > 0) [list[0], list[idx]] = [list[idx], list[0]];
-  }
-  if (detectedLast && detectedLast !== list[0]) {
-    const idx = list.indexOf(detectedLast);
-    if (idx >= 0 && idx < 11) [list[11], list[idx]] = [list[idx], list[11]];
-  }
-
-  const items = [
-    '白いマグカップ', 'ミントタブレット', 'お気に入りのハンドクリーム', '青いペン',
-    '温かいカフェラテ', 'スニーカー', 'ポケットティッシュ', '柑橘系の飲み物',
-    '腕時計', 'イヤホン', 'チョコレート', '小さなメモ帳', 'ハンカチ', 'クリアファイル'
-  ];
-  const comments = [
-    '直感が冴えわたる絶好調の一日！思い切った行動が大きなチャンスを引き寄せます。',
-    '周りからのサポートに恵まれそう。笑顔の挨拶がさらに運気を後押しします。',
-    '嬉しい知らせが舞い込む予感！新しいことにも前向きにチャレンジしてみて。',
-    '地道な積み重ねがしっかり評価される日。丁寧なやり取りを心がけると吉。',
-    '気分転換がカギになる一日。休憩時間に好きな飲み物でリフレッシュしよう。',
-    '対人運が好調！身近な人との何気ない会話に良いヒントが隠れています。',
-    '集中力が高まり作業がサクサク進みそう。優先順位を決めて動くと◎。',
-    '懐かしい友人や仲間との連絡にツキあり。自分から一言メッセージを送ってみて。',
-    '身の回りを整えると運気アップ！デスクやバッグの中を軽く片付けると吉。',
-    '焦らずマイペースが一番の日。深呼吸して一つずつ片付ければ大丈夫。',
-    '予定変更があっても柔軟に対応できれば結果オーライ。余裕を持った行動を。',
-    '無理は禁物な一日。今日は早めに休息をとってエネルギーをチャージしよう！'
-  ];
+  const commentPool = secureShuffle([
+    '直感が冴えわたる絶好調の一日！迷ったらワクワクする方を選んで大正解です。',
+    '周囲との連携がバッチリ噛み合う日。明るい挨拶がさらにツキを呼び込みます。',
+    '嬉しいニュースや新しい発見がありそう！気になることにはすぐ手を伸ばしてみて。',
+    'コツコツ積み上げてきたことが実を結ぶタイミング。丁寧な対応が好印象につながります。',
+    'ちょっとした気分転換で運気が急上昇！休憩時間に好きな飲み物でリフレッシュしよう。',
+    '対人運が活発な一日。雑談の中に今のあなたにぴったりのヒントが隠れています。',
+    '集中力がぐっと高まる日。優先順位を決めて一気に片付けると達成感バツグン！',
+    '懐かしい人との連絡や再会にツキあり。自分から一言メッセージを送ってみると◎。',
+    '身の回りの整理整頓が開運アクション！デスクやバッグを整えると気持ちもスッキリ。',
+    '焦らずマイペースを貫くのが吉。深呼吸して一つずつ進めればしっかり結果が出ます。',
+    '急な予定変更も柔軟に楽しめそうな日。肩の力を抜いて笑顔で乗り切りましょう。',
+    '無理は禁物な一日。今日は早めに休息をとって明日のためのエネルギーを充電しよう！'
+  ]);
 
   if (style === 'compact') {
-    return [
-      titleLine,
-      '',
-      `👑 1位：${list[0]}`,
-      comments[0],
-      `🎁 ラッキーアイテム：${items[seed % items.length]}`,
-      '',
-      `🥈 2位：${list[1]}`,
-      comments[1],
-      `🎁 ラッキーアイテム：${items[(seed + 3) % items.length]}`,
-      '',
-      `🥉 3位：${list[2]}`,
-      comments[2],
-      `🎁 ラッキーアイテム：${items[(seed + 6) % items.length]}`,
-      '',
-      '━━━━━━━━━━',
-      `💦 12位：${list[11]}`,
-      comments[11],
-      `🎁 ラッキーアイテム：${items[(seed + 9) % items.length]}`,
-      '',
-      '今日も笑顔で素敵な一日をお過ごしください☀️'
-    ].join('\n');
+    const picks = [0, 1, 2, 11];
+    const labels = [
+      `👑 1位：${fixedRanking[0]}`,
+      `🥈 2位：${fixedRanking[1]}`,
+      `🥉 3位：${fixedRanking[2]}`,
+      `💦 12位：${fixedRanking[11]}`
+    ];
+    const out = [titleLine, ''];
+    picks.forEach((rankIdx, i) => {
+      if (i === 3) out.push('━━━━━━━━━━');
+      out.push(
+        labels[i],
+        commentPool[i],
+        `🎁 ラッキーアイテム：${pickFreshItem(usedItems, i)}`,
+        ''
+      );
+    });
+    out.push('今日も笑顔で素敵な一日をお過ごしください☀️');
+    return out.join('\n');
   }
 
   const lines = [titleLine, ''];
-  list.forEach((z, idx) => {
-    const rankLabel =
+  fixedRanking.forEach((z, idx) => {
+    const label =
       idx === 0 ? `👑 1位：${z}` :
       idx === 1 ? `🥈 2位：${z}` :
       idx === 2 ? `🥉 3位：${z}` :
       idx === 11 ? `💦 12位：${z}` :
       `${idx + 1}位：${z}`;
-    const item = items[(seed + idx * 5) % items.length];
-    lines.push(rankLabel, comments[idx], `🎁 ラッキーアイテム：${item}`, '');
+    lines.push(
+      label,
+      commentPool[idx % commentPool.length],
+      `🎁 ラッキーアイテム：${pickFreshItem(usedItems, idx)}`,
+      ''
+    );
   });
   lines.push('今日も元気にいってらっしゃい！素敵な一日になりますように☀️');
   return lines.join('\n');
@@ -442,7 +566,7 @@ export async function onRequestGet({ request, env }) {
 
     if (shareId) {
       const row = await env.DB.prepare(
-        'SELECT share_id, target_date, date_label, style, content, model, created_at FROM horoscopes WHERE share_id = ?'
+        'SELECT share_id, target_date, date_label, style, content, model, source_label, created_at FROM horoscopes WHERE share_id = ?'
       ).bind(shareId).first();
 
       if (!row) {
@@ -453,7 +577,7 @@ export async function onRequestGet({ request, env }) {
 
     if (date && style) {
       const row = await env.DB.prepare(
-        'SELECT share_id, target_date, date_label, style, content, model, created_at FROM horoscopes WHERE cache_key = ?'
+        'SELECT share_id, target_date, date_label, style, content, model, source_label, created_at FROM horoscopes WHERE cache_key = ?'
       ).bind(`${date}_${style}`).first();
 
       return jsonResponse({
@@ -463,13 +587,14 @@ export async function onRequestGet({ request, env }) {
         style,
         content: row?.content || '',
         model: row?.model || '',
+        source_label: row?.source_label || '',
         cached: Boolean(row?.content)
       });
     }
 
     const targetDate = date || getTodayJST();
     const row = await env.DB.prepare(
-      'SELECT share_id, target_date, date_label, style, content, model, created_at FROM horoscopes WHERE target_date = ? ORDER BY created_at DESC LIMIT 1'
+      'SELECT share_id, target_date, date_label, style, content, model, source_label, created_at FROM horoscopes WHERE target_date = ? ORDER BY created_at DESC LIMIT 1'
     ).bind(targetDate).first();
 
     if (!row) {
@@ -488,6 +613,11 @@ export async function onRequestPost({ request, env }) {
     const dateLabel = String(body.dateLabel || date).trim();
     const monthDay = formatMonthDay(date, dateLabel);
     const style = ['ranking', 'compact', 'wos'].includes(body.style) ? body.style : 'ranking';
+    const sourceMode = ['auto_web', 'custom_url', 'paste_rank', 'fair_shuffle'].includes(body.sourceMode)
+      ? body.sourceMode
+      : 'auto_web';
+    const sourceUrl = String(body.sourceUrl || '').trim();
+    const sourceText = String(body.sourceText || '').trim();
     const force = Boolean(body.force);
     const cacheKey = `${date}_${style}`;
     const dailyLimit = Number(env.HOROSCOPE_DAILY_LIMIT) || DEFAULT_DAILY_LIMIT;
@@ -499,7 +629,7 @@ export async function onRequestPost({ request, env }) {
     if (env.DB) {
       await ensureSchema(env.DB);
       const cached = await env.DB.prepare(
-        'SELECT share_id, target_date, date_label, style, content, model FROM horoscopes WHERE cache_key = ?'
+        'SELECT share_id, target_date, date_label, style, content, model, source_label FROM horoscopes WHERE cache_key = ?'
       ).bind(cacheKey).first();
 
       if (cached?.share_id) existingShareId = cached.share_id;
@@ -515,61 +645,95 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
-    // 1. Web検索で本日の占いニュース・ランキング情報を取得
-    const webItems = await searchWebHoroscopes(monthDay);
-    const promptData = buildPrompt(monthDay, style, webItems);
+    // 1. 過去の履歴（直近14日分のアイテム・表現・順位履歴）を取得
+    const { usedItems, recentPhrases, rankHistory } = await loadRecentHistory(env.DB, date);
 
+    // 2. 指定ソースから順位を取得し、不足分は偏り補正付きで補完
+    let partialSlots = new Array(12).fill('');
+    let sourceLabel = '';
+
+    if (sourceMode === 'custom_url') {
+      if (!sourceUrl) {
+        return jsonResponse({ error: '順位を取得する占いサイトのURLを入力してください。' }, 400);
+      }
+      const fetched = await fetchFromCustomUrl(sourceUrl);
+      partialSlots = fetched.slots;
+      sourceLabel = `指定URL (${fetched.hostLabel} / ${fetched.matchedCount}星座抽出)`;
+    } else if (sourceMode === 'paste_rank') {
+      if (!sourceText) {
+        return jsonResponse({ error: '順位を取り込む占いテキストを貼り付けてください。' }, 400);
+      }
+      const parsed = extractRankingFromText(sourceText);
+      if (parsed.matchedCount === 0) {
+        return jsonResponse({ error: '貼り付けたテキストから12星座の名前が見つかりませんでした。' }, 400);
+      }
+      partialSlots = parsed.slots;
+      sourceLabel = `貼り付け順位反映 (${parsed.matchedCount}星座抽出)`;
+    } else if (sourceMode === 'fair_shuffle') {
+      sourceLabel = '均等ローテーション（偏り補正）';
+    } else {
+      const webRes = await searchWebHoroscopes(monthDay);
+      partialSlots = webRes.slots;
+      sourceLabel = webRes.matchedCount > 0
+        ? `Webランキング反映 (${webRes.matchedCount}星座抽出)`
+        : 'Web検索＋均等ローテーション';
+    }
+
+    const fixedRanking = completeRankingFairly(partialSlots, rankHistory);
+    const promptData = buildPrompt(date, monthDay, style, fixedRanking, usedItems, recentPhrases);
+
+    // 3. AIで朝番組風の文章＆ラッキーアイテムを生成
     let usedModel = '';
-    let content = '';
+    let rawContent = '';
 
-    // 2. Workers AI（完全無料枠）でWeb検索結果を朝番組風に整形
     if (!limitReached && env.AI) {
       const customW = (env.WORKERS_AI_MODEL || '').trim();
       const wCandidates = customW ? [customW, ...WORKERS_MODELS.filter((m) => m !== customW)] : WORKERS_MODELS;
       for (const m of wCandidates) {
         try {
-          content = await runWorkersAI(env.AI, m, promptData);
-          usedModel = `web+${m}`;
+          rawContent = await runWorkersAI(env.AI, m, promptData);
+          usedModel = m;
           break;
         } catch {}
       }
     }
 
-    // 3. 予備としてGemini無料枠キーがあれば試行
-    if (!content && !limitReached && env.GEMINI_API_KEY) {
+    if (!rawContent && !limitReached && env.GEMINI_API_KEY) {
       const customG = (env.GEMINI_MODEL || '').trim();
       const gCandidates = customG ? [customG, ...GEMINI_FREE_MODELS.filter((m) => m !== customG)] : GEMINI_FREE_MODELS;
       for (const m of gCandidates) {
         try {
-          content = await runGeminiAPI(env.GEMINI_API_KEY, m, promptData);
-          usedModel = `web+${m}`;
+          rawContent = await runGeminiAPI(env.GEMINI_API_KEY, m, promptData);
+          usedModel = m;
           break;
         } catch {}
       }
     }
 
-    // 4. AIが使えない・上限到達時はWeb検索結果ベースの自動組み立てへフォールバック
-    if (!content) {
-      content = buildFallbackFromWeb(date, monthDay, style, webItems);
-      usedModel = webItems.length > 0 ? 'web-search-auto' : 'auto';
-    }
+    // 4. 確定順位の保証＆過去14日・同日内でのラッキーアイテム重複を100%排除
+    const content = rawContent
+      ? enforceRankingAndUniqueItems(rawContent, fixedRanking, style, usedItems)
+      : buildFallbackText(monthDay, style, fixedRanking, usedItems);
+
+    if (!usedModel) usedModel = 'auto-template';
 
     const shareId = existingShareId || generateShareId();
 
     if (env.DB) {
       const stmts = [
         env.DB.prepare(
-          `INSERT INTO horoscopes (cache_key, share_id, target_date, date_label, style, content, model, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+          `INSERT INTO horoscopes (cache_key, share_id, target_date, date_label, style, content, model, source_label, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
            ON CONFLICT(cache_key) DO UPDATE SET
              share_id = COALESCE(NULLIF(horoscopes.share_id, ''), excluded.share_id),
              date_label = excluded.date_label,
              content = excluded.content,
              model = excluded.model,
+             source_label = excluded.source_label,
              created_at = datetime('now')`
-        ).bind(cacheKey, shareId, date, dateLabel, style, content, usedModel)
+        ).bind(cacheKey, shareId, date, dateLabel, style, content, usedModel, sourceLabel)
       ];
-      if (usedModel.startsWith('web+')) {
+      if (usedModel !== 'auto-template') {
         stmts.push(
           env.DB.prepare(
             `INSERT INTO horoscope_usage (usage_date, gen_count) VALUES (?, 1)
@@ -587,7 +751,7 @@ export async function onRequestPost({ request, env }) {
       style,
       content,
       model: usedModel,
-      search_count: webItems.length,
+      source_label: sourceLabel,
       cached: false
     });
   } catch (err) {
@@ -612,19 +776,19 @@ export async function onRequestPut({ request, env }) {
 
     const cacheKey = `${date}_${style}`;
     const existing = await env.DB.prepare(
-      'SELECT share_id FROM horoscopes WHERE cache_key = ?'
+      'SELECT share_id, source_label FROM horoscopes WHERE cache_key = ?'
     ).bind(cacheKey).first();
     const shareId = existing?.share_id || generateShareId();
 
     await env.DB.prepare(
-      `INSERT INTO horoscopes (cache_key, share_id, target_date, date_label, style, content, model, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'manual', datetime('now'))
+      `INSERT INTO horoscopes (cache_key, share_id, target_date, date_label, style, content, model, source_label, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'manual', ?, datetime('now'))
        ON CONFLICT(cache_key) DO UPDATE SET
          share_id = COALESCE(NULLIF(horoscopes.share_id, ''), excluded.share_id),
          date_label = excluded.date_label,
          content = excluded.content,
          created_at = datetime('now')`
-    ).bind(cacheKey, shareId, date, dateLabel, style, content).run();
+    ).bind(cacheKey, shareId, date, dateLabel, style, content, existing?.source_label || '手動編集').run();
 
     return jsonResponse({ ok: true, share_id: shareId, content });
   } catch (err) {
