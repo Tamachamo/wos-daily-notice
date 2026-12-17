@@ -151,6 +151,26 @@
     return r >= 1 && r <= 12 ? r : 0;
   };
 
+  const joinLuckyItemInline = (blockLines) => {
+    const out = [];
+    for (const line of blockLines) {
+      const trimmed = line.trim();
+      if (/^(?:🎁\uFE0F?\s*)?ラッキーアイテム[：:]/.test(trimmed)) {
+        while (out.length > 0 && out[out.length - 1].trim() === '') {
+          out.pop();
+        }
+        if (out.length > 0) {
+          out[out.length - 1] = `${out[out.length - 1].trimEnd()} ${trimmed}`;
+        } else {
+          out.push(trimmed);
+        }
+      } else {
+        out.push(line);
+      }
+    }
+    return out;
+  };
+
   const extractHoroscopeRange = (fullText, startRank, endRank) => {
     const text = String(fullText || '').trim();
     if (!text) return '';
@@ -213,8 +233,9 @@
     for (let r = startRank; r <= endRank; r++) {
       if (rankBlocks[r]) {
         const cleaned = trimEdge(rankBlocks[r]);
-        if (cleaned.length) {
-          parts.push(cleaned.join('\n'));
+        const formatted = (r <= 3 || r >= 10) ? joinLuckyItemInline(cleaned) : cleaned;
+        if (formatted.length) {
+          parts.push(formatted.join('\n'));
           hasRank = true;
         }
       }
