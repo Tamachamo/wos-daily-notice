@@ -38,11 +38,11 @@ function isPublicRoute(url, request) {
     return true;
   }
 
-  // 3. 星座占いの閲覧専用ページ・取得APIはパスコード不要
-  if (path === '/horoscope' || path === '/horoscope.html') {
+  // 3. 星座占いページ・API（閲覧・生成・編集保存）はパスコード不要
+  if (path === '/horoscope' || path === '/horoscope/' || path === '/horoscope.html') {
     return true;
   }
-  if (path === '/api/horoscope' && request.method === 'GET') {
+  if (path === '/api/horoscope' && ['GET', 'HEAD', 'POST', 'PUT'].includes(request.method)) {
     return true;
   }
 
@@ -247,7 +247,7 @@ export async function onRequest(context) {
     return response;
   }
 
-  // 共有URL・専用manifest・占い閲覧ページ・静的アセットはパスコード不要
+  // 共有URL・専用manifest・占いページ＆API・静的アセットはパスコード不要
   if (isPublicRoute(url, request)) {
     const response = await next();
     if (isSharePage && request.method === 'GET') {
