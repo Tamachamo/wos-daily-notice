@@ -79,13 +79,41 @@
       padding: 28px 8px;
       margin: 0;
     }
+    .actions-wrap {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .range-copy {
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .range-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .range-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (min-width: 520px) {
+      .range-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
     .actions {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
-      margin-top: 20px;
-      padding-top: 16px;
-      border-top: 1px solid var(--border);
     }
     .btn {
       flex: 1;
@@ -97,6 +125,14 @@
       font-weight: 700;
       cursor: pointer;
       transition: 0.15s;
+    }
+    .btn-range {
+      min-width: 0;
+      padding: 9px 6px;
+      font-size: 0.84rem;
+      background: #273549;
+      color: var(--text);
+      white-space: nowrap;
     }
     .btn-primary {
       background: var(--accent);
@@ -120,6 +156,7 @@
       opacity: 0;
       pointer-events: none;
       transition: 0.2s;
+      white-space: nowrap;
     }
     .toast.show {
       opacity: 1;
@@ -131,16 +168,27 @@
 <body>
   <main class="wrap">
     <header class="hero">
-      <div class="hero-tag">MORNING PAPER CHAMO</div>
+      <div class="hero-tag">MORNING CHAKAN CHAMO</div>
       <h1 id="heroTitle">🐔朝刊chamo🌟星座占い🌟</h1>
       <p id="dateLabel" class="hero-date"></p>
     </header>
     <section class="card">
       <p id="statusMsg" class="status-msg">占いを読み込み中...</p>
       <div id="horoscopeBody" class="content hidden"></div>
-      <div id="actionsBar" class="actions hidden">
-        <button type="button" id="copyBodyBtn" class="btn btn-primary">📋 占いをコピー</button>
-        <button type="button" id="copyPageUrlBtn" class="btn btn-secondary">🔗 このURLをコピー</button>
+      <div id="actionsBar" class="actions-wrap hidden">
+        <div class="range-copy" role="group" aria-label="順位別コピー">
+          <span class="range-label">✂️ 順位別コピー（チャット分割用）</span>
+          <div class="range-grid">
+            <button type="button" class="btn btn-range" data-start="1" data-end="3">📋 1位〜3位</button>
+            <button type="button" class="btn btn-range" data-start="4" data-end="6">📋 4位〜6位</button>
+            <button type="button" class="btn btn-range" data-start="7" data-end="9">📋 7位〜9位</button>
+            <button type="button" class="btn btn-range" data-start="10" data-end="12">📋 10位〜12位</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" id="copyBodyBtn" class="btn btn-primary">📋 全文をコピー</button>
+          <button type="button" id="copyPageUrlBtn" class="btn btn-secondary">🔗 このURLをコピー</button>
+        </div>
       </div>
     </section>
   </main>
@@ -183,6 +231,96 @@
         } catch {
           return false;
         }
+      }
+
+      function detectRankFromLine(line) {
+        const trimmed = String(line || '').trim();
+        if (!trimmed) return 0;
+        const norm = trimmed.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+        const m = norm.match(
+          /^(?:(?:👑|🥈|🥉|💦|🥇|🎖|🌟|⭐|✨)\uFE0F?\s*)*(?:第\s*)?(1[0-2]|[1-9])\s*位(?:[\s：:・]|(?:おひつじ|牡羊|おうし|牡牛|ふたご|双子|かに|蟹|しし|獅子|おとめ|乙女|てんびん|天秤|さそり|蠍|いて|射手|やぎ|山羊|みずがめ|水瓶|うお|魚)|$)/
+        );
+        if (!m) return 0;
+        const r = Number(m[1]);
+        return r >= 1 && r <= 12 ? r : 0;
+      }
+
+      function extractHoroscopeRange(fullText, startRank, endRank) {
+        const text = String(fullText || '').trim();
+        if (!text) return '';
+
+        const lines = text.split(/\r?\n/);
+        const headers = [];
+        const rankBlocks = {};
+
+        lines.forEach((line, idx) => {
+          const r = detectRankFromLine(line);
+          if (r > 0 && !(r in rankBlocks)) {
+            headers.push({ rank: r, idx });
+            rankBlocks[r] = [];
+          }
+        });
+
+        if (headers.length === 0) return '';
+
+        const headerLines = lines.slice(0, headers[0].idx);
+        const closingLines = [];
+
+        for (let h = 0; h < headers.length; h++) {
+          const start = headers[h].idx;
+          const end = h + 1 < headers.length ? headers[h + 1].idx : lines.length;
+          const rank = headers[h].rank;
+          const slice = lines.slice(start, end);
+
+          if (h === headers.length - 1 && rank === 12) {
+            let splitIdx = slice.length;
+            for (let k = slice.length - 1; k >= 0; k--) {
+              if (slice[k].includes('ラッキーアイテム')) {
+                splitIdx = k + 1;
+                break;
+              }
+            }
+            rankBlocks[rank] = slice.slice(0, splitIdx);
+            if (splitIdx < slice.length) {
+              closingLines.push(...slice.slice(splitIdx));
+            }
+          } else {
+            rankBlocks[rank] = slice;
+          }
+        }
+
+        const trimEdge = (arr) => {
+          let s = 0;
+          let e = arr.length;
+          while (s < e && (!arr[s].trim() || /^━+$/.test(arr[s].trim()))) s++;
+          while (e > s && (!arr[e - 1].trim() || /^━+$/.test(arr[e - 1].trim()))) e--;
+          return arr.slice(s, e);
+        };
+
+        const parts = [];
+        if (startRank === 1) {
+          const titlePart = trimEdge(headerLines);
+          if (titlePart.length) parts.push(titlePart.join('\n'));
+        }
+
+        let hasRank = false;
+        for (let r = startRank; r <= endRank; r++) {
+          if (rankBlocks[r]) {
+            const cleaned = trimEdge(rankBlocks[r]);
+            if (cleaned.length) {
+              parts.push(cleaned.join('\n'));
+              hasRank = true;
+            }
+          }
+        }
+        if (!hasRank) return '';
+
+        if (endRank === 12) {
+          const closingPart = trimEdge(closingLines);
+          if (closingPart.length) parts.push(closingPart.join('\n'));
+        }
+
+        return parts.join('\n\n').trim();
       }
 
       function todayISO() {
@@ -246,8 +384,21 @@
         }
       }
 
+      document.querySelectorAll('.btn-range').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const start = Number(btn.dataset.start);
+          const end = Number(btn.dataset.end);
+          const chunk = extractHoroscopeRange(bodyEl.textContent, start, end);
+          if (!chunk) return alert(`${start}位〜${end}位の内容が見つかりませんでした。`);
+          if (await copyText(chunk)) {
+            showToast(`${start}位〜${end}位をコピーしました！（${chunk.length}文字）`);
+          }
+        });
+      });
+
       document.getElementById('copyBodyBtn').addEventListener('click', async () => {
-        if (await copyText(bodyEl.textContent)) showToast('占いテキストをコピーしました！');
+        const t = bodyEl.textContent;
+        if (await copyText(t)) showToast(`全文をコピーしました！（${t.length}文字）`);
       });
 
       document.getElementById('copyPageUrlBtn').addEventListener('click', async () => {
