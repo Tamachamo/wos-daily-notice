@@ -65,6 +65,10 @@ const DAILY_THEMES = [
 const DEFAULT_DAILY_LIMIT = 20;
 let schemaReady = false;
 
+function isNoBreakLuckyRank(rank) {
+  return (rank >= 1 && rank <= 3) || (rank >= 10 && rank <= 12);
+}
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -190,7 +194,6 @@ function extractRankingFromText(rawText) {
   const slots = new Array(12).fill('');
   const used = new Set();
 
-  // 1. 「1位〜12位」「👑」「🥈」「🥉」「最下位」等の明示的な順位表記を優先抽出
   const rankPatterns = [
     { rank: 1, re: new RegExp(`(?:👑|第?1位|１位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') },
     { rank: 2, re: new RegExp(`(?:🥈|第?2位|２位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') },
@@ -216,7 +219,6 @@ function extractRankingFromText(rawText) {
     }
   }
 
-  // 2. 逆順パターン（〇〇座 1位 など）
   const revRe = new RegExp(`(${ALL_ALIAS_PATTERN})[^\\n。]{0,10}?(?:第?(1[0-2]|[1-9])位|最下位)`, 'g');
   for (const m of text.matchAll(revRe)) {
     const z = normalizeZodiacToken(m[1]);
@@ -227,7 +229,6 @@ function extractRankingFromText(rawText) {
     }
   }
 
-  // 3. 見つかった星座数が少ない場合、本文中の出現順でも補完
   if (used.size < 4) {
     const orderedFound = [];
     const seqRe = new RegExp(`(${ALL_ALIAS_PATTERN})`, 'g');
@@ -294,8 +295,9 @@ async function loadRecentHistory(db, excludeDate) {
         ) {
           continue;
         }
-        if (line.length >= 10 && recentPhrases.length < 24) {
-          recentPhrases.push(line.slice(0, 36));
+        const commentOnly = line.split(/🎁\s*ラッキーアイテム[：:]/)[0].trim();
+        if (commentOnly.length >= 10 && recentPhrases.length < 24) {
+          recentPhrases.push(commentOnly.slice(0, 36));
         }
       }
     }
@@ -304,7 +306,6 @@ async function loadRecentHistory(db, excludeDate) {
   return { usedItems, recentPhrases, rankHistory };
 }
 
-// 欠けている順位を、直近7日間の履歴から偏りが出ないように補完
 function completeRankingFairly(partialSlots, rankHistory) {
   const slots = Array.isArray(partialSlots) ? [...partialSlots] : new Array(12).fill('');
   while (slots.length < 12) slots.push('');
@@ -430,7 +431,7 @@ async function searchWebHoroscopes(monthDay) {
   return { items: merged, slots, matchedCount };
 }
 
-// ===== 出力の重複防止（アイテム＆順位を100%保証） =====
+// ===== 出力の重複防止・順位統一・改行調整 =====
 function pickFreshItem(usedItems, seedOffset = 0) {
   const candidates = secureShuffle(LUCKY_ITEM_POOL);
   for (const item of candidates) {
@@ -446,36 +447,63 @@ function enforceRankingAndUniqueItems(rawText, fixedRanking, style, usedItems) {
   const lines = String(rawText || '').split(/\r?\n/);
   const result = [];
   let rankIdx = 0;
+  let currentRank = 0;
   const maxRank = style === 'compact' ? 4 : 12;
 
+  const replaceOrKeepItem = (prefix, itemText, offset) => {
+    const cleaned = String(itemText || '').trim();
+    if (!cleaned || usedItems.has(cleaned)) {
+      return `${prefix}${pickFreshItem(usedItems, offset)}`;
+    }
+    usedItems.add(cleaned);
+    return `${prefix}${cleaned}`;
+  };
+
   for (const line of lines) {
-    const rankMatch = line.match(/^(👑\s*1位|🥈\s*2位|🥉\s*3位|💦\s*12位|\d+位)[：:\s]*(.+)$/);
-    if (rankMatch && rankIdx < maxRank) {
-      const targetZodiac = style === 'compact' && rankIdx === 3
-        ? fixedRanking[11]
-        : fixedRanking[rankIdx];
+    const normLine = line.trim().replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    const rankMatch = normLine.match(/^(?:(?:👑|🥈|🥉|💦)\uFE0F?\s*)?(?:第\s*)?(1[0-2]|[1-9])位(?:[：:\s]+(.+))?$/);
+    if (rankMatch && rankIdx < maxRank && !line.includes('ラッキーアイテム')) {
+      currentRank = style === 'compact' && rankIdx === 3 ? 12 : rankIdx + 1;
+      const targetZodiac = fixedRanking[currentRank - 1];
       const prefix =
-        style === 'compact' && rankIdx === 3
-          ? '💦 12位'
-          : rankIdx === 0 ? '👑 1位'
-          : rankIdx === 1 ? '🥈 2位'
-          : rankIdx === 2 ? '🥉 3位'
-          : rankIdx === 11 ? '💦 12位'
-          : `${rankIdx + 1}位`;
+        currentRank === 1 ? '👑 1位'
+          : currentRank === 2 ? '🥈 2位'
+          : currentRank === 3 ? '🥉 3位'
+          : currentRank === 12 ? '💦 12位'
+          : `${currentRank}位`;
       result.push(`${prefix}：${targetZodiac}`);
       rankIdx++;
       continue;
     }
 
-    const itemMatch = line.match(/^(🎁\s*ラッキーアイテム[：:]\s*)(.+)$/);
-    if (itemMatch) {
-      const currentItem = itemMatch[2].trim();
-      if (!currentItem || usedItems.has(currentItem)) {
-        const fresh = pickFreshItem(usedItems, rankIdx);
-        result.push(`${itemMatch[1]}${fresh}`);
+    // ラッキーアイテムのみの行
+    const standaloneItemMatch = line.match(/^\s*((?:🎁\uFE0F?\s*)?ラッキーアイテム[：:]\s*)(.+)$/);
+    if (standaloneItemMatch) {
+      const itemLine = replaceOrKeepItem(standaloneItemMatch[1], standaloneItemMatch[2], currentRank || rankIdx);
+      if (isNoBreakLuckyRank(currentRank)) {
+        while (result.length > 0 && result[result.length - 1].trim() === '') {
+          result.pop();
+        }
+        if (result.length > 0) {
+          result[result.length - 1] = `${result[result.length - 1].trimEnd()} ${itemLine}`;
+        } else {
+          result.push(itemLine);
+        }
       } else {
-        usedItems.add(currentItem);
-        result.push(line);
+        result.push(itemLine);
+      }
+      continue;
+    }
+
+    // コメントと同じ行にラッキーアイテムがある場合（インライン）
+    const inlineItemMatch = line.match(/^(.*?\S)\s*((?:🎁\uFE0F?\s*)?ラッキーアイテム[：:]\s*)(.+)$/);
+    if (inlineItemMatch) {
+      const before = inlineItemMatch[1].trim();
+      const itemLine = replaceOrKeepItem(inlineItemMatch[2], inlineItemMatch[3], currentRank || rankIdx);
+      if (isNoBreakLuckyRank(currentRank)) {
+        result.push(`${before} ${itemLine}`);
+      } else {
+        result.push(before, itemLine);
       }
       continue;
     }
@@ -517,7 +545,8 @@ function buildPrompt(date, monthDay, style, fixedRanking, usedItems, recentPhras
     'Markdown記号（**、*、#、` など）は絶対に使わないでください。',
     '前置き（「承知しました」など）や後書きは一切書かず、そのまま表示・コピーできる占い本文だけを出力してください。',
     '指定された順位と星座の組み合わせは1つも入れ替えず、完全一致で出力してください。',
-    'すべての順位に必ず「🎁 ラッキーアイテム：〇〇」を付け、12星座すべて異なる具体的なアイテムにしてください。'
+    'すべての順位に必ず「🎁 ラッキーアイテム：〇〇」を付け、12星座すべて異なる具体的なアイテムにしてください。',
+    '1位〜3位と10位〜12位は、運勢コメントと「🎁 ラッキーアイテム：〇〇」の間で改行せず同じ1行にしてください。4位〜9位は「🎁 ラッキーアイテム：〇〇」の前に改行を入れて別行にしてください。'
   ].join('\n');
 
   const antiRepeatBlock = [
@@ -534,6 +563,25 @@ function buildPrompt(date, monthDay, style, fixedRanking, usedItems, recentPhras
     ? 'ゲーム「ホワイトアウト・サバイバル」（雪原、採集、加速、集結、英雄ガチャ、砦戦、同盟チャット等）の小ネタを番組風の明るいノリで軽く織り交ぜてください。'
     : '朝のテレビ番組らしく、仕事・勉強・対人・気分転換など日常に寄り添うテンポの良いコメントにしてください。';
 
+  const formatDetail = style === 'compact'
+    ? `【出力フォーマット】
+1行目：${titleLine}
+
+3位と12位の間に ━━━━━━━━━━ を入れ、すべての順位を以下の2行形式で出力する（コメントと🎁 ラッキーアイテムの間は改行しない）：
+（順位見出し行：上記の確定ランキングそのまま）
+（運勢コメント1〜2文） 🎁 ラッキーアイテム：（具体的で重複しないモノ1つ）`
+    : `【出力フォーマット】
+1行目：${titleLine}
+
+・1位〜3位と10位〜12位は以下の2行形式（コメントと🎁 ラッキーアイテムの間は改行せず同じ行にする）：
+（順位見出し行：上記の確定ランキングそのまま）
+（運勢コメント1〜2文） 🎁 ラッキーアイテム：（具体的で重複しないモノ1つ）
+
+・4位〜9位は以下の3行形式（🎁 ラッキーアイテムの前に改行を入れる）：
+（順位見出し行：上記の確定ランキングそのまま）
+（運勢コメント1〜2文）
+🎁 ラッキーアイテム：（具体的で重複しないモノ1つ）`;
+
   const userText = `以下の確定順位とフォーマットに厳密に従って、今日の星座占いを作成してください。
 ${styleNote}
 
@@ -542,13 +590,7 @@ ${antiRepeatBlock}
 【確定ランキング（この順位と星座を絶対に変更しないこと）】
 ${rankingSpec}
 
-【出力フォーマット】
-1行目：${titleLine}
-
-各順位は以下の3行セットで順番に出力する（${style === 'compact' ? '3位と12位の間に ━━━━━━━━━━ を入れる' : '1位〜12位まで全12星座すべて'}）：
-（順位見出し行：上記の確定ランキングそのまま）
-（その星座の今日の運勢コメント1〜2文）
-🎁 ラッキーアイテム：（具体的で重複しないモノ1つ）
+${formatDetail}
 
 最後に、朝の番組らしい元気な締めのひとことを1行添えてください。`;
 
@@ -647,7 +689,6 @@ function buildFallbackText(monthDay, style, fixedRanking, usedItems) {
   ]);
 
   if (style === 'compact') {
-    const picks = [0, 1, 2, 11];
     const labels = [
       `👑 1位：${fixedRanking[0]}`,
       `🥈 2位：${fixedRanking[1]}`,
@@ -655,12 +696,11 @@ function buildFallbackText(monthDay, style, fixedRanking, usedItems) {
       `💦 12位：${fixedRanking[11]}`
     ];
     const out = [titleLine, ''];
-    picks.forEach((rankIdx, i) => {
+    labels.forEach((label, i) => {
       if (i === 3) out.push('━━━━━━━━━━');
       out.push(
-        labels[i],
-        commentPool[i],
-        `🎁 ラッキーアイテム：${pickFreshItem(usedItems, i)}`,
+        label,
+        `${commentPool[i]} 🎁 ラッキーアイテム：${pickFreshItem(usedItems, i)}`,
         ''
       );
     });
@@ -670,18 +710,19 @@ function buildFallbackText(monthDay, style, fixedRanking, usedItems) {
 
   const lines = [titleLine, ''];
   fixedRanking.forEach((z, idx) => {
+    const rank = idx + 1;
     const label =
-      idx === 0 ? `👑 1位：${z}` :
-      idx === 1 ? `🥈 2位：${z}` :
-      idx === 2 ? `🥉 3位：${z}` :
-      idx === 11 ? `💦 12位：${z}` :
-      `${idx + 1}位：${z}`;
-    lines.push(
-      label,
-      commentPool[idx % commentPool.length],
-      `🎁 ラッキーアイテム：${pickFreshItem(usedItems, idx)}`,
-      ''
-    );
+      rank === 1 ? `👑 1位：${z}` :
+      rank === 2 ? `🥈 2位：${z}` :
+      rank === 3 ? `🥉 3位：${z}` :
+      rank === 12 ? `💦 12位：${z}` :
+      `${rank}位：${z}`;
+    const itemLine = `🎁 ラッキーアイテム：${pickFreshItem(usedItems, idx)}`;
+    if (isNoBreakLuckyRank(rank)) {
+      lines.push(label, `${commentPool[idx % commentPool.length]} ${itemLine}`, '');
+    } else {
+      lines.push(label, commentPool[idx % commentPool.length], itemLine, '');
+    }
   });
   lines.push('今日も元気にいってらっしゃい！素敵な一日になりますように☀️');
   return lines.join('\n');
@@ -779,10 +820,8 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
-    // 1. 過去の履歴（直近14日分のアイテム・表現・順位履歴）を取得
     const { usedItems, recentPhrases, rankHistory } = await loadRecentHistory(env.DB, date);
 
-    // 2. 指定ソースから順位を取得し、不足分は偏り補正付きで補完
     let partialSlots = new Array(12).fill('');
     let sourceLabel = '';
 
@@ -816,7 +855,6 @@ export async function onRequestPost({ request, env }) {
     const fixedRanking = completeRankingFairly(partialSlots, rankHistory);
     const promptData = buildPrompt(date, monthDay, style, fixedRanking, usedItems, recentPhrases);
 
-    // 3. AIで朝番組風の文章＆ラッキーアイテムを生成
     let usedModel = '';
     let rawContent = '';
 
@@ -844,7 +882,6 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
-    // 4. 確定順位の保証＆過去14日・同日内でのラッキーアイテム重複を100%排除
     const content = rawContent
       ? enforceRankingAndUniqueItems(rawContent, fixedRanking, style, usedItems)
       : buildFallbackText(monthDay, style, fixedRanking, usedItems);
