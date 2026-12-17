@@ -243,11 +243,17 @@
         <div class="horoscope-source-box">
           <label for="horoscopeSourceMode" class="label">🎯 順位の決め方（占いの指定）</label>
           <select id="horoscopeSourceMode" class="select">
+            <option value="line_fortune" selected>🌟 LINE占い（デフォルト：fortune.line.me）</option>
             <option value="auto_web">🌐 Webの今日の12星座ランキングから取得（偏り補正付き）</option>
             <option value="custom_url">🔗 好きな占いサイトのURLを指定して順位を反映</option>
             <option value="paste_rank">📋 他の占いランキングを貼り付けて順位だけ反映</option>
             <option value="fair_shuffle">⚖️ 偏りなし均等ローテーション（過去履歴から自動調整）</option>
           </select>
+
+          <p id="horoscopeDefaultNote" class="hint" style="margin: 2px 0 0;">
+            参照元：<a href="https://fortune.line.me/horoscope/" target="_blank" rel="noopener" style="color: var(--primary);">https://fortune.line.me/horoscope/</a>（読み取れない場合はWeb検索＋偏り補正へ自動切替します）
+          </p>
+
 
           <div id="horoscopeUrlArea" class="horoscope-source-sub hidden">
             <input
@@ -529,6 +535,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=9"></script>
+  <script src="/app.js?v=10"></script>
 </body>
 </html>
