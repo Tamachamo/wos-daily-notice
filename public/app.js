@@ -338,11 +338,13 @@
   };
 
   // ===== 星座占い（順位指定＋重複ゼロ） =====
-  const updateHoroscopeSourceUI = () => {
-    const mode = $('horoscopeSourceMode')?.value || 'auto_web';
+    const updateHoroscopeSourceUI = () => {
+    const mode = $('horoscopeSourceMode')?.value || 'line_fortune';
+    $('horoscopeDefaultNote')?.classList.toggle('hidden', mode !== 'line_fortune');
     $('horoscopeUrlArea')?.classList.toggle('hidden', mode !== 'custom_url');
     $('horoscopePasteArea')?.classList.toggle('hidden', mode !== 'paste_rank');
   };
+
 
   const updateHoroscopeShareUI = () => {
     const bar = $('horoscopeShareBar');
@@ -407,7 +409,7 @@
     const date = $('horoscopeDate')?.value || todayISO();
     const dateLabel = fmtDate(date);
     const style = $('horoscopeStyle')?.value || 'ranking';
-    const sourceMode = $('horoscopeSourceMode')?.value || 'auto_web';
+    const sourceMode = $('horoscopeSourceMode')?.value || 'line_fortune';
     const sourceUrl = ($('horoscopeSourceUrl')?.value || '').trim();
     const sourceText = ($('horoscopeSourceText')?.value || '').trim();
 
