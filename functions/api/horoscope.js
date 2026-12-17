@@ -1,3 +1,5 @@
+const LINE_FORTUNE_URL = 'https://fortune.line.me/horoscope/';
+
 const WORKERS_MODELS = [
   '@cf/google/gemma-4-26b-a4b-it',
   '@cf/meta/llama-4-scout-17b-16e-instruct'
@@ -9,20 +11,27 @@ const GEMINI_FREE_MODELS = [
 ];
 
 const ZODIAC_MASTER = [
-  { name: 'おひつじ座', aliases: ['おひつじ座', '牡羊座', 'おひつじ', '牡羊'] },
-  { name: 'おうし座', aliases: ['おうし座', '牡牛座', 'おうし', '牡牛'] },
-  { name: 'ふたご座', aliases: ['ふたご座', '双子座', 'ふたご', '双子'] },
-  { name: 'かに座', aliases: ['かに座', '蟹座', 'かに', '蟹'] },
-  { name: 'しし座', aliases: ['しし座', '獅子座', 'しし', '獅子'] },
-  { name: 'おとめ座', aliases: ['おとめ座', '乙女座', 'おとめ', '乙女'] },
-  { name: 'てんびん座', aliases: ['てんびん座', '天秤座', 'てんびん', '天秤'] },
-  { name: 'さそり座', aliases: ['さそり座', '蠍座', 'さそり', '蠍'] },
-  { name: 'いて座', aliases: ['いて座', '射手座', 'いて', '射手'] },
-  { name: 'やぎ座', aliases: ['やぎ座', '山羊座', 'やぎ', '山羊'] },
-  { name: 'みずがめ座', aliases: ['みずがめ座', '水瓶座', 'みずがめ', '水瓶'] },
-  { name: 'うお座', aliases: ['うお座', '魚座', 'うお', '魚'] }
+  { name: 'おひつじ座', full: ['おひつじ座', '牡羊座'], bare: ['おひつじ', '牡羊'], en: ['aries'] },
+  { name: 'おうし座', full: ['おうし座', '牡牛座'], bare: ['おうし', '牡牛'], en: ['taurus'] },
+  { name: 'ふたご座', full: ['ふたご座', '双子座'], bare: ['ふたご', '双子'], en: ['gemini'] },
+  { name: 'かに座', full: ['かに座', '蟹座'], bare: ['かに', '蟹'], en: ['cancer'] },
+  { name: 'しし座', full: ['しし座', '獅子座'], bare: ['しし', '獅子'], en: ['leo'] },
+  { name: 'おとめ座', full: ['おとめ座', '乙女座'], bare: ['おとめ', '乙女'], en: ['virgo'] },
+  { name: 'てんびん座', full: ['てんびん座', '天秤座'], bare: ['てんびん', '天秤'], en: ['libra'] },
+  { name: 'さそり座', full: ['さそり座', '蠍座'], bare: ['さそり', '蠍'], en: ['scorpio', 'scorpius'] },
+  { name: 'いて座', full: ['いて座', '射手座'], bare: ['いて', '射手'], en: ['sagittarius'] },
+  { name: 'やぎ座', full: ['やぎ座', '山羊座'], bare: ['やぎ', '山羊'], en: ['capricorn'] },
+  { name: 'みずがめ座', full: ['みずがめ座', '水瓶座'], bare: ['みずがめ', '水瓶'], en: ['aquarius'] },
+  { name: 'うお座', full: ['うお座', '魚座'], bare: ['うお', '魚'], en: ['pisces'] }
 ];
 const ALL_ZODIACS = ZODIAC_MASTER.map((z) => z.name);
+
+const JP_FULL_PATTERN = ZODIAC_MASTER.flatMap((z) => z.full)
+  .sort((a, b) => b.length - a.length)
+  .join('|');
+const JP_BARE_PATTERN = ZODIAC_MASTER.flatMap((z) => z.bare)
+  .sort((a, b) => b.length - a.length)
+  .join('|');
 
 const LUCKY_ITEM_POOL = [
   '白いマグカップ', 'ミントタブレット', 'ハンドクリーム', '青いボールペン', '温かいカフェラテ',
@@ -158,13 +167,10 @@ async function ensureSchema(db) {
   schemaReady = true;
 }
 
-// ===== HTML / テキストから12星座順位を抽出 =====
-function decodeHtml(str) {
+// ===== HTML / JSON / テキストから12星座順位を抽出 =====
+function decodeEntities(str) {
   return String(str || '')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -172,56 +178,100 @@ function decodeHtml(str) {
     .replace(/&#39;|&apos;/g, "'")
     .replace(/&nbsp;/g, ' ')
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+
+function decodeHtml(str) {
+  return decodeEntities(
+    String(str || '')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+  )
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-function normalizeZodiacToken(token) {
+function htmlToLines(html) {
+  return decodeEntities(
+    String(html || '')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<img\b[^>]*?\balt=(?:"([^"]*)"|'([^']*)')[^>]*>/gi, (_, a, b) => ` ${a || b || ''} `)
+      .replace(/\saria-label=(?:"([^"]*)"|'([^']*)')/gi, (_, a, b) => ` ${a || b || ''} `)
+      .replace(/<(?:br|hr)\s*\/?>/gi, '\n')
+      .replace(/<\/(?:li|p|div|tr|h[1-6]|section|article|header|footer|dd|dt)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+  )
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[ \t\f\v]+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+function normalizeZodiacToken(token, allowEnglish = false) {
+  const t = String(token || '').trim();
+  const lower = t.toLowerCase();
   for (const z of ZODIAC_MASTER) {
-    if (z.aliases.includes(token)) return z.name;
+    if (z.full.includes(t) || z.bare.includes(t)) return z.name;
+    if (allowEnglish && z.en.includes(lower)) return z.name;
   }
   return '';
 }
 
-const ALL_ALIAS_PATTERN = ZODIAC_MASTER.flatMap((z) => z.aliases)
-  .sort((a, b) => b.length - a.length)
-  .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  .join('|');
+function findZodiacInValue(val) {
+  if (typeof val !== 'string') return '';
+  const t = val.trim();
+  if (!t || t.length > 120) return '';
+
+  const direct = normalizeZodiacToken(t, true);
+  if (direct) return direct;
+
+  const jpMatch = t.match(new RegExp(`(${JP_FULL_PATTERN})`));
+  if (jpMatch) return normalizeZodiacToken(jpMatch[1], false);
+
+  const enMatch = t.toLowerCase().match(
+    /(?:^|[/_\-\s])(aries|taurus|gemini|cancer|leo|virgo|libra|scorpio|scorpius|sagittarius|capricorn|aquarius|pisces)(?:$|[/_\-\s.?#])/
+  );
+  if (enMatch) return normalizeZodiacToken(enMatch[1], true);
+
+  return '';
+}
+
+function isCanonicalOrder(list) {
+  if (!Array.isArray(list) || list.length < 6) return false;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] !== ALL_ZODIACS[i]) return false;
+  }
+  return true;
+}
 
 function extractRankingFromText(rawText) {
-  const text = String(rawText || '');
+  const text = String(rawText || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
   const slots = new Array(12).fill('');
   const used = new Set();
 
-  const rankPatterns = [
-    { rank: 1, re: new RegExp(`(?:👑|第?1位|１位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') },
-    { rank: 2, re: new RegExp(`(?:🥈|第?2位|２位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') },
-    { rank: 3, re: new RegExp(`(?:🥉|第?3位|３位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') },
-    { rank: 12, re: new RegExp(`(?:💦|最下位|第?12位|１２位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g') }
-  ];
-  for (let r = 4; r <= 11; r++) {
-    rankPatterns.push({
-      rank: r,
-      re: new RegExp(`(?:第?${r}位)[^\\n。]{0,16}?(${ALL_ALIAS_PATTERN})`, 'g')
-    });
-  }
-
-  for (const { rank, re } of rankPatterns) {
-    if (slots[rank - 1]) continue;
+  // 1. 「1位〜12位」「最下位」＋「〇〇座」（桁誤認防止のため直前が数字でないことを保証）
+  for (let r = 1; r <= 12; r++) {
+    const re = r === 12
+      ? new RegExp(`(?:最下位|(?<![0-9])第?12位)[^\\n。]{0,18}?(${JP_FULL_PATTERN})`, 'g')
+      : new RegExp(`(?<![0-9])第?${r}位[^\\n。]{0,18}?(${JP_FULL_PATTERN})`, 'g');
     for (const m of text.matchAll(re)) {
-      const z = normalizeZodiacToken(m[1]);
+      const z = normalizeZodiacToken(m[1], false);
       if (z && !used.has(z)) {
-        slots[rank - 1] = z;
+        slots[r - 1] = z;
         used.add(z);
         break;
       }
     }
   }
 
-  const revRe = new RegExp(`(${ALL_ALIAS_PATTERN})[^\\n。]{0,10}?(?:第?(1[0-2]|[1-9])位|最下位)`, 'g');
+  // 2. 逆順パターン（〇〇座 1位 など）
+  const revRe = new RegExp(`(${JP_FULL_PATTERN})[^\\n。]{0,12}?(?:(?<![0-9])第?(1[0-2]|[1-9])位|最下位)`, 'g');
   for (const m of text.matchAll(revRe)) {
-    const z = normalizeZodiacToken(m[1]);
+    const z = normalizeZodiacToken(m[1], false);
     const r = m[2] ? Number(m[2]) : 12;
     if (z && r >= 1 && r <= 12 && !slots[r - 1] && !used.has(z)) {
       slots[r - 1] = z;
@@ -229,14 +279,55 @@ function extractRankingFromText(rawText) {
     }
   }
 
+  // 3. 「座」なし略記（1位：かに など、記号・空白区切り時のみ許可して「静かに」等の誤抽出を防止）
+  const bareRe = new RegExp(`(?:(?<![0-9])第?(1[0-2]|[1-9])位|最下位)[：:\\s]+(${JP_BARE_PATTERN})(?:[\\s、。,.:：!！?？)）]|$)`, 'g');
+  for (const m of text.matchAll(bareRe)) {
+    const r = m[1] ? Number(m[1]) : 12;
+    const z = normalizeZodiacToken(m[2], false);
+    if (z && r >= 1 && r <= 12 && !slots[r - 1] && !used.has(z)) {
+      slots[r - 1] = z;
+      used.add(z);
+    }
+  }
+
+  // 4. 「1\nてんびん座\n2\nおひつじ座」のように順位数値だけの行＋星座名行が並ぶ形式
+  if (used.size < 6) {
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const candSlots = new Array(12).fill('');
+    const candUsed = new Set();
+    const jpFullRe = new RegExp(`(${JP_FULL_PATTERN})`);
+
+    for (let i = 0; i < lines.length; i++) {
+      if (!/^(1[0-2]|[1-9])$/.test(lines[i])) continue;
+      const r = Number(lines[i]);
+      if (candSlots[r - 1]) continue;
+      for (let j = i + 1; j <= Math.min(i + 2, lines.length - 1); j++) {
+        if (/^(1[0-2]|[1-9])$/.test(lines[j])) break;
+        const m = lines[j].match(jpFullRe);
+        if (m) {
+          const z = normalizeZodiacToken(m[1], false);
+          if (z && !candUsed.has(z)) {
+            candSlots[r - 1] = z;
+            candUsed.add(z);
+          }
+          break;
+        }
+      }
+    }
+    if (candUsed.size >= 6 && candUsed.size > used.size) {
+      return { slots: candSlots, matchedCount: candUsed.size };
+    }
+  }
+
+  // 5. 見つかった数が少ない場合のみ出現順補完（おひつじ座〜うお座の通常順メニューは除外）
   if (used.size < 4) {
     const orderedFound = [];
-    const seqRe = new RegExp(`(${ALL_ALIAS_PATTERN})`, 'g');
+    const seqRe = new RegExp(`(${JP_FULL_PATTERN})`, 'g');
     for (const m of text.matchAll(seqRe)) {
-      const z = normalizeZodiacToken(m[1]);
+      const z = normalizeZodiacToken(m[1], false);
       if (z && !orderedFound.includes(z)) orderedFound.push(z);
     }
-    if (orderedFound.length >= 6) {
+    if (orderedFound.length >= 6 && !isCanonicalOrder(orderedFound)) {
       let ptr = 0;
       for (let i = 0; i < 12 && ptr < orderedFound.length; i++) {
         if (!slots[i]) {
@@ -252,6 +343,226 @@ function extractRankingFromText(rawText) {
   }
 
   return { slots, matchedCount: used.size };
+}
+
+function findRankingArrayInJson(root) {
+  let best = { slots: new Array(12).fill(''), matchedCount: 0, score: 0 };
+  const visited = new Set();
+  const RANK_KEY_RE = /^(rank|ranking|rank_?no|ranking_?no|ranking_?num|rank_?num|total_?rank|overall_?rank|lucky_?rank|order_?no)$/i;
+  const ZODIAC_KEY_RE = /(zodiac|constellation|horoscope|sign|star|seiza|name|title|slug|code|key|label|url|href|path|link|image|img|icon)/i;
+
+  function getZodiacFromObj(obj, depth = 0) {
+    if (!obj || typeof obj !== 'object' || depth > 2) return '';
+    for (const [k, v] of Object.entries(obj)) {
+      if (!ZODIAC_KEY_RE.test(k)) continue;
+      const z = findZodiacInValue(v);
+      if (z) return z;
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const nested = getZodiacFromObj(v, depth + 1);
+        if (nested) return nested;
+      }
+    }
+    return '';
+  }
+
+  function getRankFromObj(obj) {
+    if (!obj || typeof obj !== 'object') return 0;
+    for (const [k, v] of Object.entries(obj)) {
+      if (!RANK_KEY_RE.test(k)) continue;
+      const num = typeof v === 'number'
+        ? v
+        : (typeof v === 'string' && /^\d{1,2}$/.test(v.trim()) ? Number(v.trim()) : 0);
+      if (Number.isInteger(num) && num >= 1 && num <= 12) return num;
+    }
+    return 0;
+  }
+
+  function walk(node, keyHint = '', depth = 0) {
+    if (!node || typeof node !== 'object' || depth > 14 || visited.has(node)) return;
+    visited.add(node);
+
+    if (Array.isArray(node)) {
+      if (node.length >= 3 && node.length <= 24) {
+        const slots = new Array(12).fill('');
+        const used = new Set();
+        let explicitRankHits = 0;
+
+        for (const item of node) {
+          if (!item || typeof item !== 'object') continue;
+          const r = getRankFromObj(item);
+          const z = getZodiacFromObj(item);
+          if (r >= 1 && r <= 12 && z && !slots[r - 1] && !used.has(z)) {
+            slots[r - 1] = z;
+            used.add(z);
+            explicitRankHits++;
+          }
+        }
+        if (explicitRankHits > 0) {
+          const score = explicitRankHits * 10 + (explicitRankHits === 12 ? 50 : 0) + (/rank/i.test(keyHint) ? 20 : 0);
+          if (score > best.score) {
+            best = { slots, matchedCount: used.size, score };
+          }
+        }
+
+        if (explicitRankHits === 0 && node.length === 12 && /rank/i.test(keyHint)) {
+          const seq = [];
+          for (const item of node) {
+            const z = typeof item === 'string' ? findZodiacInValue(item) : getZodiacFromObj(item);
+            if (z && !seq.includes(z)) seq.push(z);
+          }
+          if (seq.length === 12 && !isCanonicalOrder(seq)) {
+            const score = 12 * 8 + 15;
+            if (score > best.score) {
+              best = { slots: seq, matchedCount: 12, score };
+            }
+          }
+        }
+      }
+
+      for (const item of node) {
+        walk(item, keyHint, depth + 1);
+      }
+      return;
+    }
+
+    const entries = Object.entries(node);
+    if (entries.length >= 6 && entries.length <= 12 && /rank/i.test(keyHint)) {
+      const slots = new Array(12).fill('');
+      const used = new Set();
+      let hits = 0;
+      for (const [k, v] of entries) {
+        if (/^(1[0-2]|[1-9])$/.test(k)) {
+          const r = Number(k);
+          const z = typeof v === 'string' ? findZodiacInValue(v) : getZodiacFromObj(v);
+          if (z && !slots[r - 1] && !used.has(z)) {
+            slots[r - 1] = z;
+            used.add(z);
+            hits++;
+          }
+        }
+      }
+      if (hits >= 6 && hits * 10 > best.score) {
+        best = { slots, matchedCount: used.size, score: hits * 10 };
+      }
+    }
+
+    for (const [k, v] of entries) {
+      walk(v, k, depth + 1);
+    }
+  }
+
+  walk(root, '', 0);
+  return best;
+}
+
+function extractRankingFromJsonLikeText(rawScript) {
+  const unescaped = String(rawScript || '')
+    .replace(/\\"/g, '"')
+    .replace(/\\\//g, '/')
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+
+  const slots = new Array(12).fill('');
+  const used = new Set();
+
+  const fwdRe = /"(?:rank|ranking|rank_?no|ranking_?no|total_?rank|overall_?rank)"\s*:\s*"?(1[0-2]|[1-9])"?[^}{]{0,260}?"(?:zodiac|constellation|horoscope|sign|star|seiza|name|title|slug|code|label|url|href)"\s*:\s*"([^"]{1,100})"/gi;
+  for (const m of unescaped.matchAll(fwdRe)) {
+    const r = Number(m[1]);
+    const z = findZodiacInValue(m[2]);
+    if (r >= 1 && r <= 12 && z && !slots[r - 1] && !used.has(z)) {
+      slots[r - 1] = z;
+      used.add(z);
+    }
+  }
+
+  const revRe = /"(?:zodiac|constellation|horoscope|sign|star|seiza|name|title|slug|code|label|url|href)"\s*:\s*"([^"]{1,100})"[^}{]{0,260}?"(?:rank|ranking|rank_?no|ranking_?no|total_?rank|overall_?rank)"\s*:\s*"?(1[0-2]|[1-9])"?/gi;
+  for (const m of unescaped.matchAll(revRe)) {
+    const z = findZodiacInValue(m[1]);
+    const r = Number(m[2]);
+    if (r >= 1 && r <= 12 && z && !slots[r - 1] && !used.has(z)) {
+      slots[r - 1] = z;
+      used.add(z);
+    }
+  }
+
+  return { slots, matchedCount: used.size };
+}
+
+function extractRankingFromAnchors(html) {
+  const slots = new Array(12).fill('');
+  const used = new Set();
+  const anchorRe = /<a\b[^>]*href=["']([^"']*\/horoscope\/(aries|taurus|gemini|cancer|leo|virgo|libra|scorpio|scorpius|sagittarius|capricorn|aquarius|pisces)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+
+  for (const m of String(html || '').matchAll(anchorRe)) {
+    const z = normalizeZodiacToken(m[2], true);
+    if (!z || used.has(z)) continue;
+
+    const inner = decodeHtml(m[3]).replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    const before = decodeHtml(html.slice(Math.max(0, m.index - 100), m.index)).replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+
+    let r = 0;
+    const innerRank = inner.match(/(?<![0-9])(1[0-2]|[1-9])\s*位/) || inner.match(/^(1[0-2]|[1-9])(?:\s|$)/);
+    const beforeRank = before.match(/(?<![0-9])(1[0-2]|[1-9])\s*位\s*$/) || before.match(/(?:^|\s)(1[0-2]|[1-9])\s*$/);
+    if (innerRank) r = Number(innerRank[1]);
+    else if (beforeRank) r = Number(beforeRank[1]);
+
+    if (r >= 1 && r <= 12 && !slots[r - 1]) {
+      slots[r - 1] = z;
+      used.add(z);
+    }
+  }
+
+  return { slots, matchedCount: used.size };
+}
+
+function extractRankingFromHtml(html) {
+  const candidates = [];
+
+  // 1. 埋め込みJSON（__NEXT_DATA__ / JSON-LD / application/json）とインラインスクリプト
+  const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  for (const m of String(html || '').matchAll(scriptRe)) {
+    const attrs = m[1] || '';
+    const body = (m[2] || '').trim();
+    if (!body) continue;
+
+    const isStructured =
+      /id=["']__NEXT_DATA__["']/i.test(attrs) ||
+      /type=["']application\/(?:ld\+)?json["']/i.test(attrs);
+
+    if (isStructured) {
+      try {
+        const parsed = JSON.parse(body);
+        const res = findRankingArrayInJson(parsed);
+        if (res.matchedCount > 0) {
+          candidates.push({ ...res, priority: 4 });
+        }
+      } catch {}
+    } else if (/(?:rank|ranking|horoscope)/i.test(body)) {
+      const res = extractRankingFromJsonLikeText(body);
+      if (res.matchedCount > 0) {
+        candidates.push({ ...res, priority: 2 });
+      }
+    }
+  }
+
+  // 2. 英語スラッグ付きリンク＋順位
+  const anchorRes = extractRankingFromAnchors(html);
+  if (anchorRes.matchedCount > 0) {
+    candidates.push({ ...anchorRes, priority: 3 });
+  }
+
+  // 3. 表示テキスト（alt / aria-label / 改行を保持して解析）
+  const visibleLines = htmlToLines(html);
+  const textRes = extractRankingFromText(visibleLines);
+  if (textRes.matchedCount > 0) {
+    candidates.push({ ...textRes, priority: 1 });
+  }
+
+  if (candidates.length === 0) {
+    return { slots: new Array(12).fill(''), matchedCount: 0 };
+  }
+
+  candidates.sort((a, b) => (b.matchedCount - a.matchedCount) || (b.priority - a.priority));
+  return { slots: candidates[0].slots, matchedCount: candidates[0].matchedCount };
 }
 
 // ===== 過去の履歴を読み込み（順位の偏り補正＋重複防止用） =====
@@ -343,14 +654,15 @@ function completeRankingFairly(partialSlots, rankHistory) {
 }
 
 // ===== Web取得（指定URL または Web検索RSS） =====
-async function fetchWithTimeout(url, timeoutMs = 5500) {
+async function fetchWithTimeout(url, timeoutMs = 6500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
+      redirect: 'follow',
       signal: controller.signal,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'ja,en-US;q=0.7,en;q=0.3'
       }
@@ -373,9 +685,8 @@ async function fetchFromCustomUrl(targetUrl) {
     throw new Error('http または https のURLを指定してください');
   }
 
-  const html = await fetchWithTimeout(parsed.toString(), 6500);
-  const plain = decodeHtml(html);
-  const { slots, matchedCount } = extractRankingFromText(plain);
+  const html = await fetchWithTimeout(parsed.toString(), 7000);
+  const { slots, matchedCount } = extractRankingFromHtml(html);
 
   if (matchedCount === 0) {
     throw new Error('指定URLのページから12星座の順位を読み取れませんでした（ログイン必須やJS描画専用ページの可能性があります）。「ランキング貼り付け」モードをお試しください。');
@@ -476,7 +787,6 @@ function enforceRankingAndUniqueItems(rawText, fixedRanking, style, usedItems) {
       continue;
     }
 
-    // ラッキーアイテムのみの行
     const standaloneItemMatch = line.match(/^\s*((?:🎁\uFE0F?\s*)?ラッキーアイテム[：:]\s*)(.+)$/);
     if (standaloneItemMatch) {
       const itemLine = replaceOrKeepItem(standaloneItemMatch[1], standaloneItemMatch[2], currentRank || rankIdx);
@@ -495,7 +805,6 @@ function enforceRankingAndUniqueItems(rawText, fixedRanking, style, usedItems) {
       continue;
     }
 
-    // コメントと同じ行にラッキーアイテムがある場合（インライン）
     const inlineItemMatch = line.match(/^(.*?\S)\s*((?:🎁\uFE0F?\s*)?ラッキーアイテム[：:]\s*)(.+)$/);
     if (inlineItemMatch) {
       const before = inlineItemMatch[1].trim();
@@ -788,9 +1097,9 @@ export async function onRequestPost({ request, env }) {
     const dateLabel = String(body.dateLabel || date).trim();
     const monthDay = formatMonthDay(date, dateLabel);
     const style = ['ranking', 'compact', 'wos'].includes(body.style) ? body.style : 'ranking';
-    const sourceMode = ['auto_web', 'custom_url', 'paste_rank', 'fair_shuffle'].includes(body.sourceMode)
+    const sourceMode = ['line_fortune', 'auto_web', 'custom_url', 'paste_rank', 'fair_shuffle'].includes(body.sourceMode)
       ? body.sourceMode
-      : 'auto_web';
+      : 'line_fortune';
     const sourceUrl = String(body.sourceUrl || '').trim();
     const sourceText = String(body.sourceText || '').trim();
     const force = Boolean(body.force);
@@ -825,7 +1134,22 @@ export async function onRequestPost({ request, env }) {
     let partialSlots = new Array(12).fill('');
     let sourceLabel = '';
 
-    if (sourceMode === 'custom_url') {
+    if (sourceMode === 'line_fortune') {
+      try {
+        const fetched = await fetchFromCustomUrl(LINE_FORTUNE_URL);
+        partialSlots = fetched.slots || [];
+        sourceLabel = fetched.matchedCount >= 12
+          ? 'LINE占い (fortune.line.me / 12星座抽出)'
+          : `LINE占い (fortune.line.me / ${fetched.matchedCount}星座抽出・不足分は偏り補正)`;
+      } catch (err) {
+        const webRes = await searchWebHoroscopes(monthDay);
+        partialSlots = Array.isArray(webRes?.slots) ? webRes.slots : [];
+        const shortReason = /HTTP \d+/.test(err.message) ? err.message : 'JS描画等';
+        sourceLabel = (webRes?.matchedCount || 0) > 0
+          ? `LINE占い取得不可(${shortReason}) → Web検索 (${webRes.matchedCount}星座抽出)`
+          : `LINE占い取得不可(${shortReason}) → Web検索＋偏り補正`;
+      }
+    } else if (sourceMode === 'custom_url') {
       if (!sourceUrl) {
         return jsonResponse({ error: '順位を取得する占いサイトのURLを入力してください。' }, 400);
       }
