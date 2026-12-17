@@ -33,7 +33,12 @@ function isPublicRoute(url, request) {
     return true;
   }
 
-  // 2. 星座占いの閲覧専用ページ・取得APIはパスコード不要
+  // 2. 同盟専用PWAマニフェストはパスコード不要
+  if (path === '/api/manifest' && (request.method === 'GET' || request.method === 'HEAD')) {
+    return true;
+  }
+
+  // 3. 星座占いの閲覧専用ページ・取得APIはパスコード不要
   if (path === '/horoscope' || path === '/horoscope.html') {
     return true;
   }
@@ -41,12 +46,12 @@ function isPublicRoute(url, request) {
     return true;
   }
 
-  // 3. 同盟ごとの外部共有URL（/?share=xxx）はパスコード不要
+  // 4. 同盟ごとの外部共有URL（/?share=xxx）はパスコード不要
   if ((path === '/' || path === '/index.html') && (url.searchParams.get('share') || '').trim() !== '') {
     return true;
   }
 
-  // 4. 外部共有URL内から利用するAPIは通過
+  // 5. 外部共有URL内から利用するAPIは通過
   if (path === '/api/alliances' && request.method === 'GET' && (url.searchParams.get('share_token') || '').trim() !== '') {
     return true;
   }
@@ -55,6 +60,61 @@ function isPublicRoute(url, request) {
   }
 
   return false;
+}
+
+async function rewriteShareHtml(response, env, shareToken) {
+  const contentType = response.headers.get('Content-Type') || '';
+  if (!contentType.includes('text/html')) {
+    return response;
+  }
+
+  let allianceName = '';
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare(
+        'SELECT name FROM alliances WHERE share_token = ?'
+      ).bind(shareToken).first();
+      if (row?.name) {
+        allianceName = String(row.name).trim();
+      }
+    } catch {
+      // DB取得に失敗しても専用manifestの差し替えは継続
+    }
+  }
+
+  const manifestHref = `/api/manifest?share=${encodeURIComponent(shareToken)}`;
+  const appTitle = allianceName
+    ? (`${allianceName}通知`.length <= 12 ? `${allianceName}通知` : allianceName.slice(0, 12))
+    : 'ホワサバ通知';
+  const pageTitle = allianceName
+    ? `${allianceName}｜ホワサバ 同盟通知メーカー`
+    : 'ホワサバ 同盟通知メーカー';
+
+  const headers = new Headers(response.headers);
+  headers.set('Cache-Control', 'no-store');
+  const wrapped = new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+
+  return new HTMLRewriter()
+    .on('link[rel="manifest"]', {
+      element(el) {
+        el.setAttribute('href', manifestHref);
+      }
+    })
+    .on('meta[name="apple-mobile-web-app-title"]', {
+      element(el) {
+        el.setAttribute('content', appTitle);
+      }
+    })
+    .on('title', {
+      element(el) {
+        el.setInnerContent(pageTitle);
+      }
+    })
+    .transform(wrapped);
 }
 
 function renderPasscodePage(errorMessage = '') {
@@ -161,11 +221,10 @@ export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
   const passcode = String(env.ADMIN_PASSCODE || '').trim();
-
-  // 環境変数 ADMIN_PASSCODE が未設定の場合はロックせずそのまま通す
-  if (!passcode) {
-    return next();
-  }
+  const shareToken = (url.searchParams.get('share') || '').trim();
+  const isSharePage =
+    (url.pathname === '/' || url.pathname === '/index.html') &&
+    shareToken !== '';
 
   // ログアウト（/?logout=1 で再ロック確認可能）
   if (url.searchParams.get('logout') === '1') {
@@ -179,9 +238,22 @@ export async function onRequest(context) {
     });
   }
 
-  // 共有URL・占い閲覧ページ・静的アセットはパスコード不要
+  // 環境変数 ADMIN_PASSCODE が未設定でも、共有URLのmanifest差し替えは実行する
+  if (!passcode) {
+    const response = await next();
+    if (isSharePage && request.method === 'GET') {
+      return rewriteShareHtml(response, env, shareToken);
+    }
+    return response;
+  }
+
+  // 共有URL・専用manifest・占い閲覧ページ・静的アセットはパスコード不要
   if (isPublicRoute(url, request)) {
-    return next();
+    const response = await next();
+    if (isSharePage && request.method === 'GET') {
+      return rewriteShareHtml(response, env, shareToken);
+    }
+    return response;
   }
 
   const expectedToken = await makeToken(passcode);
