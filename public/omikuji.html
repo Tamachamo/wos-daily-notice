@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🐤🐔朝刊chamo🎍新春開運🌅おみくじ🎲✨</title>
+  <title>🎍🌅朝刊chamo新春開運おみくじ🎲✨</title>
   <meta name="theme-color" content="#7f1d1d" />
   <style>
     :root {
@@ -122,6 +122,19 @@
       color: var(--muted);
     }
 
+    /* 抽選済みロック案内 */
+    .lock-notice {
+      margin: 0 0 14px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: rgba(245, 197, 66, 0.12);
+      border: 1px solid rgba(245, 197, 66, 0.45);
+      color: var(--gold-soft);
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
     /* 出目スロット */
     .slots {
       display: grid;
@@ -234,6 +247,12 @@
       transition: 0.15s;
     }
     .btn:active { transform: scale(0.98); }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+      filter: grayscale(0.25);
+    }
     .btn-primary {
       background: linear-gradient(135deg, #f5c542, #d97706);
       border-color: #fde68a;
@@ -291,6 +310,11 @@
       font-size: clamp(1.5rem, 6vw, 2rem);
       color: var(--gold);
       text-shadow: 0 2px 10px rgba(245, 197, 66, 0.35);
+    }
+    .result-time {
+      margin-top: 6px;
+      font-size: 0.76rem;
+      color: var(--muted);
     }
     .result-grid {
       display: grid;
@@ -448,7 +472,9 @@
     <section id="panel-roll" class="panel">
       <div class="card" style="text-align:center;">
         <h2 class="card-title" style="justify-content:center;">🎲 アプリ上で新春おみくじを引く</h2>
-        <p class="hint">ボタンを押すとサイコロを3個振って今年の運勢を占います！</p>
+        <p class="hint">※この抽選は <strong>1端末1回限り</strong> です（出た目と結果は自動保存されます）。</p>
+
+        <div id="rollLockNotice" class="lock-notice hidden" role="status" aria-live="polite"></div>
 
         <div class="roll-stage">
           <div class="die-box" id="rollDie0"><span class="big-pip">⚀</span></div>
@@ -457,7 +483,7 @@
         </div>
 
         <div class="btn-row">
-          <button type="button" id="rollBtn" class="btn btn-red">🎲 サイコロを3回振る！</button>
+          <button type="button" id="rollBtn" class="btn btn-red">🎲 サイコロを3回振る！（1回限り）</button>
         </div>
       </div>
 
@@ -485,6 +511,8 @@
   <script>
     (() => {
       const PIPS = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+      const ROLL_STORAGE_KEY = 'chamo_omikuji_roll_v1';
+      const ROLL_COOKIE_NAME = 'chamo_omikuji_roll_v1';
 
       // 全56通り（順不同・昇順キー）完全データ
       const FORTUNES = [
@@ -559,6 +587,7 @@
       const dicePad = document.getElementById('dicePad');
       const inputResultArea = document.getElementById('inputResultArea');
       const rollResultArea = document.getElementById('rollResultArea');
+      const rollLockNotice = document.getElementById('rollLockNotice');
       const rollBtn = document.getElementById('rollBtn');
       const rankFilter = document.getElementById('rankFilter');
       const searchInput = document.getElementById('searchInput');
@@ -600,6 +629,89 @@
         return FORTUNE_MAP.get(key) || null;
       }
 
+      // ===== 1端末1回保存ヘルパー（localStorage + Cookie 二重保存） =====
+      function isValidRollRecord(obj) {
+        return Boolean(
+          obj &&
+          Array.isArray(obj.nums) &&
+          obj.nums.length === 3 &&
+          obj.nums.every((n) => Number.isInteger(n) && n >= 1 && n <= 6) &&
+          lookupFortune(obj.nums)
+        );
+      }
+
+      function readCookie(name) {
+        try {
+          const prefix = `${name}=`;
+          const hit = document.cookie
+            .split(';')
+            .map((c) => c.trim())
+            .find((c) => c.startsWith(prefix));
+          return hit ? decodeURIComponent(hit.slice(prefix.length)) : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function writeCookie(name, value) {
+        try {
+          const encoded = encodeURIComponent(value);
+          document.cookie = `${name}=${encoded}; max-age=31536000; path=/; SameSite=Lax`;
+        } catch {}
+      }
+
+      function loadSavedRoll() {
+        let fromStorage = null;
+        let fromCookie = null;
+
+        try {
+          const raw = localStorage.getItem(ROLL_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (isValidRollRecord(parsed)) fromStorage = parsed;
+          }
+        } catch {}
+
+        try {
+          const rawCookie = readCookie(ROLL_COOKIE_NAME);
+          if (rawCookie) {
+            const parsed = JSON.parse(rawCookie);
+            if (isValidRollRecord(parsed)) fromCookie = parsed;
+          }
+        } catch {}
+
+        const record = fromStorage || fromCookie;
+        if (record) {
+          const serialized = JSON.stringify(record);
+          if (!fromStorage) {
+            try { localStorage.setItem(ROLL_STORAGE_KEY, serialized); } catch {}
+          }
+          if (!fromCookie) {
+            writeCookie(ROLL_COOKIE_NAME, serialized);
+          }
+        }
+        return record;
+      }
+
+      function saveRollRecord(record) {
+        const serialized = JSON.stringify(record);
+        try { localStorage.setItem(ROLL_STORAGE_KEY, serialized); } catch {}
+        writeCookie(ROLL_COOKIE_NAME, serialized);
+      }
+
+      function formatRolledAt(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleString('ja-JP', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      }
+
       function buildShareText(fortune, rawNums) {
         const displayNums = rawNums && rawNums.length === 3 ? rawNums : fortune.k.split('-').map(Number);
         const sum = displayNums.reduce((s, n) => s + n, 0);
@@ -614,19 +726,21 @@
         ].join('\n');
       }
 
-      function renderResultCard(container, fortune, rawNums) {
+      function renderResultCard(container, fortune, rawNums, options = {}) {
         if (!fortune) {
           container.innerHTML = '';
           return;
         }
         const sum = rawNums.reduce((s, n) => s + n, 0);
         const shareText = buildShareText(fortune, rawNums);
+        const rolledAtText = options.rolledAt ? formatRolledAt(options.rolledAt) : '';
 
         container.innerHTML = `
           <article class="result-card">
             <div class="result-head">
               <div class="result-dice">出目：${rawNums.map((n) => `${PIPS[n]} ${n}`).join(' ／ ')}（合計 ${sum}）</div>
               <h2 class="result-rank">${fortune.r}</h2>
+              ${rolledAtText ? `<div class="result-time">抽選日時：${rolledAtText}</div>` : ''}
             </div>
             <div class="result-grid">
               <div class="info-box">
@@ -719,7 +833,7 @@
         updateSlotsUI();
       });
 
-      // ===== ② アプリで振る =====
+      // ===== ② アプリで振る（1端末1回限定） =====
       function setRollDiceDisplay(nums) {
         nums.forEach((n, idx) => {
           const box = document.getElementById(`rollDie${idx}`);
@@ -729,12 +843,49 @@
         });
       }
 
+      function applyRolledState(record) {
+        const fortune = lookupFortune(record.nums);
+        if (!fortune) return;
+
+        setRollDiceDisplay(record.nums);
+        rollBtn.disabled = true;
+        rollBtn.textContent = '✅ 抽選済み（1端末1回まで）';
+
+        const rolledAtText = formatRolledAt(record.rolledAt);
+        rollLockNotice.textContent = rolledAtText
+          ? `🔒 この端末ではすでに抽選済みです（${rolledAtText} 実行／再抽選不可）`
+          : '🔒 この端末ではすでに抽選済みです（再抽選不可）';
+        rollLockNotice.classList.remove('hidden');
+
+        renderResultCard(rollResultArea, fortune, record.nums, { rolledAt: record.rolledAt });
+      }
+
       rollBtn.addEventListener('click', () => {
         if (isRolling) return;
+
+        // 念のためクリック直前にも保存済みチェック
+        const existing = loadSavedRoll();
+        if (existing) {
+          applyRolledState(existing);
+          showToast('この端末ではすでに引いています');
+          return;
+        }
+
         isRolling = true;
         rollBtn.disabled = true;
         rollBtn.textContent = '🎲 コロコロ回転中...';
         rollResultArea.innerHTML = '';
+
+        // 回転開始前に出目を確定・保存し、回転中のリロード引き直しを抑止
+        const buf = new Uint32Array(3);
+        crypto.getRandomValues(buf);
+        const finalNums = Array.from(buf, (v) => (v % 6) + 1);
+        const record = {
+          nums: finalNums,
+          key: [...finalNums].sort((a, b) => a - b).join('-'),
+          rolledAt: new Date().toISOString()
+        };
+        saveRollRecord(record);
 
         const boxes = [0, 1, 2].map((i) => document.getElementById(`rollDie${i}`));
         boxes.forEach((b) => b.classList.add('rolling'));
@@ -750,19 +901,17 @@
         setTimeout(() => {
           clearInterval(timer);
           boxes.forEach((b) => b.classList.remove('rolling'));
-
-          const buf = new Uint32Array(3);
-          crypto.getRandomValues(buf);
-          const finalNums = Array.from(buf, (v) => (v % 6) + 1);
-          setRollDiceDisplay(finalNums);
-
-          const fortune = lookupFortune(finalNums);
-          renderResultCard(rollResultArea, fortune, finalNums);
-
           isRolling = false;
-          rollBtn.disabled = false;
-          rollBtn.textContent = '🎲 もう一回振る！';
+          applyRolledState(record);
         }, 720);
+      });
+
+      // 別タブで抽選された場合も即座に反映してロック
+      window.addEventListener('storage', (e) => {
+        if (e.key === ROLL_STORAGE_KEY && !isRolling) {
+          const latest = loadSavedRoll();
+          if (latest) applyRolledState(latest);
+        }
       });
 
       // ===== ③ 全56通り一覧 =====
@@ -823,8 +972,13 @@
       rankFilter.addEventListener('change', renderAllList);
       searchInput.addEventListener('input', renderAllList);
 
+      // 初期化
       updateSlotsUI();
       renderAllList();
+      const savedRoll = loadSavedRoll();
+      if (savedRoll) {
+        applyRolledState(savedRoll);
+      }
     })();
   </script>
 </body>
