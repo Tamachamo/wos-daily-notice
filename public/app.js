@@ -138,6 +138,97 @@
           }))
           .filter((c) => c.label || c.text);
 
+  // ===== 占い順位別テキスト抽出 =====
+  const detectRankFromLine = (line) => {
+    const trimmed = String(line || '').trim();
+    if (!trimmed) return 0;
+    const norm = trimmed.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    const m = norm.match(
+      /^(?:(?:👑|🥈|🥉|💦|🥇|🎖|🌟|⭐|✨)\uFE0F?\s*)*(?:第\s*)?(1[0-2]|[1-9])\s*位(?:[\s：:・]|(?:おひつじ|牡羊|おうし|牡牛|ふたご|双子|かに|蟹|しし|獅子|おとめ|乙女|てんびん|天秤|さそり|蠍|いて|射手|やぎ|山羊|みずがめ|水瓶|うお|魚)|$)/
+    );
+    if (!m) return 0;
+    const r = Number(m[1]);
+    return r >= 1 && r <= 12 ? r : 0;
+  };
+
+  const extractHoroscopeRange = (fullText, startRank, endRank) => {
+    const text = String(fullText || '').trim();
+    if (!text) return '';
+
+    const lines = text.split(/\r?\n/);
+    const headers = [];
+    const rankBlocks = {};
+
+    lines.forEach((line, idx) => {
+      const r = detectRankFromLine(line);
+      if (r > 0 && !(r in rankBlocks)) {
+        headers.push({ rank: r, idx });
+        rankBlocks[r] = [];
+      }
+    });
+
+    if (headers.length === 0) return '';
+
+    const headerLines = lines.slice(0, headers[0].idx);
+    const closingLines = [];
+
+    for (let h = 0; h < headers.length; h++) {
+      const start = headers[h].idx;
+      const end = h + 1 < headers.length ? headers[h + 1].idx : lines.length;
+      const rank = headers[h].rank;
+      const slice = lines.slice(start, end);
+
+      if (h === headers.length - 1 && rank === 12) {
+        let splitIdx = slice.length;
+        for (let k = slice.length - 1; k >= 0; k--) {
+          if (slice[k].includes('ラッキーアイテム')) {
+            splitIdx = k + 1;
+            break;
+          }
+        }
+        rankBlocks[rank] = slice.slice(0, splitIdx);
+        if (splitIdx < slice.length) {
+          closingLines.push(...slice.slice(splitIdx));
+        }
+      } else {
+        rankBlocks[rank] = slice;
+      }
+    }
+
+    const trimEdge = (arr) => {
+      let s = 0;
+      let e = arr.length;
+      while (s < e && (!arr[s].trim() || /^━+$/.test(arr[s].trim()))) s++;
+      while (e > s && (!arr[e - 1].trim() || /^━+$/.test(arr[e - 1].trim()))) e--;
+      return arr.slice(s, e);
+    };
+
+    const parts = [];
+    if (startRank === 1) {
+      const titlePart = trimEdge(headerLines);
+      if (titlePart.length) parts.push(titlePart.join('\n'));
+    }
+
+    let hasRank = false;
+    for (let r = startRank; r <= endRank; r++) {
+      if (rankBlocks[r]) {
+        const cleaned = trimEdge(rankBlocks[r]);
+        if (cleaned.length) {
+          parts.push(cleaned.join('\n'));
+          hasRank = true;
+        }
+      }
+    }
+    if (!hasRank) return '';
+
+    if (endRank === 12) {
+      const closingPart = trimEdge(closingLines);
+      if (closingPart.length) parts.push(closingPart.join('\n'));
+    }
+
+    return parts.join('\n\n').trim();
+  };
+
   // ===== 共通ドラッグ並び替え =====
   const bindDragSort = (container, { handleSel, itemSel, dragClass, phClass, fixedPhHeight, isTarget, getId, onDone }) => {
     if (!container) return;
@@ -969,8 +1060,28 @@
   $('copyHoroscopeBtn')?.addEventListener('click', async () => {
     const t = ($('horoscopeText')?.value || '').trim();
     if (!t) return alert('先に「✨ 占いを生成」を押してください。');
-    if (await copyText(t)) showToast('占い本文をコピーしました！');
+    if (await copyText(t)) showToast(`占い本文をコピーしました！（${t.length}文字）`);
   });
+
+  // 順位別コピーボタン（1〜3 / 4〜6 / 7〜9 / 10〜12）
+  document.querySelectorAll('.horoscope-range-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const t = ($('horoscopeText')?.value || '').trim();
+      if (!t) return alert('先に「✨ 占いを生成」を押してください。');
+      const start = Number(btn.dataset.start);
+      const end = Number(btn.dataset.end);
+      const chunk = extractHoroscopeRange(t, start, end);
+      if (!chunk) {
+        return alert(`${start}位〜${end}位の内容が見つかりませんでした。`);
+      }
+      if (await copyText(chunk)) {
+        showToast(`${start}位〜${end}位をコピーしました！（${chunk.length}文字）`);
+      } else {
+        alert('コピーに失敗しました。手動で選択してコピーしてください。');
+      }
+    });
+  });
+
   $('copyHoroscopeUrlBtn')?.addEventListener('click', async () => {
     const u = horoscopeUrlOf(state.horoscopeShareId);
     if (!u) return alert('先に「✨ 占いを生成」または保存を行ってください。');
