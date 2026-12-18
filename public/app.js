@@ -151,26 +151,6 @@
     return r >= 1 && r <= 12 ? r : 0;
   };
 
-  const joinLuckyItemInline = (blockLines) => {
-    const out = [];
-    for (const line of blockLines) {
-      const trimmed = line.trim();
-      if (/^(?:🎁\uFE0F?\s*)?ラッキーアイテム[：:]/.test(trimmed)) {
-        while (out.length > 0 && out[out.length - 1].trim() === '') {
-          out.pop();
-        }
-        if (out.length > 0) {
-          out[out.length - 1] = `${out[out.length - 1].trimEnd()} ${trimmed}`;
-        } else {
-          out.push(trimmed);
-        }
-      } else {
-        out.push(line);
-      }
-    }
-    return out;
-  };
-
   const extractHoroscopeRange = (fullText, startRank, endRank) => {
     const text = String(fullText || '').trim();
     if (!text) return '';
@@ -233,9 +213,8 @@
     for (let r = startRank; r <= endRank; r++) {
       if (rankBlocks[r]) {
         const cleaned = trimEdge(rankBlocks[r]);
-        const formatted = (r <= 3 || r >= 10) ? joinLuckyItemInline(cleaned) : cleaned;
-        if (formatted.length) {
-          parts.push(formatted.join('\n'));
+        if (cleaned.length) {
+          parts.push(cleaned.join('\n'));
           hasRank = true;
         }
       }
@@ -338,13 +317,12 @@
   };
 
   // ===== 星座占い（順位指定＋重複ゼロ） =====
-    const updateHoroscopeSourceUI = () => {
+  const updateHoroscopeSourceUI = () => {
     const mode = $('horoscopeSourceMode')?.value || 'line_fortune';
     $('horoscopeDefaultNote')?.classList.toggle('hidden', mode !== 'line_fortune');
     $('horoscopeUrlArea')?.classList.toggle('hidden', mode !== 'custom_url');
     $('horoscopePasteArea')?.classList.toggle('hidden', mode !== 'paste_rank');
   };
-
 
   const updateHoroscopeShareUI = () => {
     const bar = $('horoscopeShareBar');
