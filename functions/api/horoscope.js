@@ -61,6 +61,21 @@ const LUCKY_ITEM_POOL = [
   'ワッフル', 'ショルダーバッグ', '地球儀オブジェ', 'ルイボスティー', 'しおり'
 ];
 
+const FALLBACK_COMMENTS = [
+  '直感が冴えわたる絶好調の一日！迷ったらワクワクする方を選んで大正解です。',
+  '周囲との連携がバッチリ噛み合う日。明るい挨拶がさらにツキを呼び込みます。',
+  '嬉しいニュースや新しい発見がありそう！気になることにはすぐ手を伸ばしてみて。',
+  'コツコツ積み上げてきたことが実を結ぶタイミング。丁寧な対応が好印象につながります。',
+  'ちょっとした気分転換で運気が急上昇！休憩時間に好きな飲み物でリフレッシュしよう。',
+  '対人運が活発な一日。雑談の中に今のあなたにぴったりのヒントが隠れています。',
+  '集中力がぐっと高まる日。優先順位を決めて一気に片付けると達成感バツグン！',
+  '懐かしい人との連絡や再会にツキあり。自分から一言メッセージを送ってみると◎。',
+  '身の回りの整理整頓が開運アクション！デスクやバッグを整えると気持ちもスッキリ。',
+  '焦らずマイペースを貫くのが吉。深呼吸して一つずつ進めればしっかり結果が出ます。',
+  '急な予定変更も柔軟に楽しめそうな日。肩の力を抜いて笑顔で乗り切りましょう。',
+  '無理は禁物な一日。今日は早めに休息をとって明日のためのエネルギーを充電しよう！'
+];
+
 const DAILY_THEMES = [
   '爽やかな朝のスタートを応援するポジティブな雰囲気',
   'カフェでほっと一息つくような温かく優しい語り口',
@@ -73,10 +88,6 @@ const DAILY_THEMES = [
 
 const DEFAULT_DAILY_LIMIT = 20;
 let schemaReady = false;
-
-function isNoBreakLuckyRank(rank) {
-  return (rank >= 1 && rank <= 3) || (rank >= 10 && rank <= 12);
-}
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -101,6 +112,14 @@ function formatMonthDay(date, dateLabel) {
     .replace(/\([^)]*\)/g, '')
     .replace(/（[^）]*）/g, '')
     .trim();
+}
+
+function formatRankHeading(rank, zodiac) {
+  if (rank === 1) return `👑 1位：${zodiac}`;
+  if (rank === 2) return `🥈 2位：${zodiac}`;
+  if (rank === 3) return `🥉 3位：${zodiac}`;
+  if (rank === 12) return `💦 12位：${zodiac}`;
+  return `${rank}位：${zodiac}`;
 }
 
 function getThemeForDate(date) {
@@ -253,7 +272,6 @@ function extractRankingFromText(rawText) {
   const slots = new Array(12).fill('');
   const used = new Set();
 
-  // 1. 「1位〜12位」「最下位」＋「〇〇座」（桁誤認防止のため直前が数字でないことを保証）
   for (let r = 1; r <= 12; r++) {
     const re = r === 12
       ? new RegExp(`(?:最下位|(?<![0-9])第?12位)[^\\n。]{0,18}?(${JP_FULL_PATTERN})`, 'g')
@@ -268,7 +286,6 @@ function extractRankingFromText(rawText) {
     }
   }
 
-  // 2. 逆順パターン（〇〇座 1位 など）
   const revRe = new RegExp(`(${JP_FULL_PATTERN})[^\\n。]{0,12}?(?:(?<![0-9])第?(1[0-2]|[1-9])位|最下位)`, 'g');
   for (const m of text.matchAll(revRe)) {
     const z = normalizeZodiacToken(m[1], false);
@@ -279,7 +296,6 @@ function extractRankingFromText(rawText) {
     }
   }
 
-  // 3. 「座」なし略記（1位：かに など、記号・空白区切り時のみ許可して「静かに」等の誤抽出を防止）
   const bareRe = new RegExp(`(?:(?<![0-9])第?(1[0-2]|[1-9])位|最下位)[：:\\s]+(${JP_BARE_PATTERN})(?:[\\s、。,.:：!！?？)）]|$)`, 'g');
   for (const m of text.matchAll(bareRe)) {
     const r = m[1] ? Number(m[1]) : 12;
@@ -290,7 +306,6 @@ function extractRankingFromText(rawText) {
     }
   }
 
-  // 4. 「1\nてんびん座\n2\nおひつじ座」のように順位数値だけの行＋星座名行が並ぶ形式
   if (used.size < 6) {
     const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const candSlots = new Array(12).fill('');
@@ -319,7 +334,6 @@ function extractRankingFromText(rawText) {
     }
   }
 
-  // 5. 見つかった数が少ない場合のみ出現順補完（おひつじ座〜うお座の通常順メニューは除外）
   if (used.size < 4) {
     const orderedFound = [];
     const seqRe = new RegExp(`(${JP_FULL_PATTERN})`, 'g');
@@ -517,7 +531,6 @@ function extractRankingFromAnchors(html) {
 function extractRankingFromHtml(html) {
   const candidates = [];
 
-  // 1. 埋め込みJSON（__NEXT_DATA__ / JSON-LD / application/json）とインラインスクリプト
   const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   for (const m of String(html || '').matchAll(scriptRe)) {
     const attrs = m[1] || '';
@@ -544,13 +557,11 @@ function extractRankingFromHtml(html) {
     }
   }
 
-  // 2. 英語スラッグ付きリンク＋順位
   const anchorRes = extractRankingFromAnchors(html);
   if (anchorRes.matchedCount > 0) {
     candidates.push({ ...anchorRes, priority: 3 });
   }
 
-  // 3. 表示テキスト（alt / aria-label / 改行を保持して解析）
   const visibleLines = htmlToLines(html);
   const textRes = extractRankingFromText(visibleLines);
   if (textRes.matchedCount > 0) {
@@ -742,7 +753,7 @@ async function searchWebHoroscopes(monthDay) {
   return { items: merged, slots, matchedCount };
 }
 
-// ===== 出力の重複防止・順位統一・改行調整 =====
+// ===== 出力の重複防止・順位統一・3行フォーマット保証 =====
 function pickFreshItem(usedItems, seedOffset = 0) {
   const candidates = secureShuffle(LUCKY_ITEM_POOL);
   for (const item of candidates) {
@@ -754,96 +765,134 @@ function pickFreshItem(usedItems, seedOffset = 0) {
   return LUCKY_ITEM_POOL[seedOffset % LUCKY_ITEM_POOL.length];
 }
 
-function enforceRankingAndUniqueItems(rawText, fixedRanking, style, usedItems) {
+function enforceRankingAndUniqueItems(rawText, monthDay, fixedRanking, style, usedItems) {
+  const defaultTitle = `${monthDay}🐔朝刊chamo🌟星座占い🌟`;
+  const targetRanks = style === 'compact' ? [1, 2, 3, 12] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const targetSet = new Set(targetRanks);
   const lines = String(rawText || '').split(/\r?\n/);
-  const result = [];
-  let rankIdx = 0;
-  let currentRank = 0;
-  const maxRank = style === 'compact' ? 4 : 12;
 
-  const replaceOrKeepItem = (prefix, itemText, offset) => {
-    const cleaned = String(itemText || '').trim();
-    if (!cleaned || usedItems.has(cleaned)) {
-      return `${prefix}${pickFreshItem(usedItems, offset)}`;
+  const rankHeaderRe = new RegExp(
+    `^(?:(?:👑|🥈|🥉|💦|🥇|🎖|🌟|⭐|✨)\\uFE0F?\\s*)*(?:第\\s*)?(1[0-2]|[1-9])\\s*位(?:[：:\\s・]*(?:${JP_FULL_PATTERN})|[：:\\s・]+(?:${JP_BARE_PATTERN})(?=[\\s、。,:：!！?？🎁]|$)|[：:\\s・]+|$)[：:\\s・]*(.*)$`
+  );
+  const itemSplitRe = /(?:🎁\uFE0F?\s*)?ラッキーアイテム[：:]\s*/;
+
+  const headerLines = [];
+  const entries = new Map();
+  const closingLines = [];
+  let currentEntry = null;
+  let afterLastItem = false;
+
+  const consumeBodyText = (entry, text) => {
+    const t = String(text || '').trim();
+    if (!t || /^━+$/.test(t)) return;
+    const m = t.match(itemSplitRe);
+    if (m) {
+      const idx = m.index;
+      const before = t.slice(0, idx).trim();
+      const after = t.slice(idx + m[0].length).trim();
+      if (before) entry.comments.push(before);
+      if (after && !entry.item) entry.item = after;
+      if (entry.rank === 12) afterLastItem = true;
+    } else {
+      entry.comments.push(t);
     }
-    usedItems.add(cleaned);
-    return `${prefix}${cleaned}`;
   };
 
-  for (const line of lines) {
-    const normLine = line.trim().replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
-    const rankMatch = normLine.match(/^(?:(?:👑|🥈|🥉|💦)\uFE0F?\s*)?(?:第\s*)?(1[0-2]|[1-9])位(?:[：:\s]+(.+))?$/);
-    if (rankMatch && rankIdx < maxRank && !line.includes('ラッキーアイテム')) {
-      currentRank = style === 'compact' && rankIdx === 3 ? 12 : rankIdx + 1;
-      const targetZodiac = fixedRanking[currentRank - 1];
-      const prefix =
-        currentRank === 1 ? '👑 1位'
-          : currentRank === 2 ? '🥈 2位'
-          : currentRank === 3 ? '🥉 3位'
-          : currentRank === 12 ? '💦 12位'
-          : `${currentRank}位`;
-      result.push(`${prefix}：${targetZodiac}`);
-      rankIdx++;
-      continue;
-    }
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    const norm = trimmed.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    const rankMatch = norm.match(rankHeaderRe);
 
-    const standaloneItemMatch = line.match(/^\s*((?:🎁\uFE0F?\s*)?ラッキーアイテム[：:]\s*)(.+)$/);
-    if (standaloneItemMatch) {
-      const itemLine = replaceOrKeepItem(standaloneItemMatch[1], standaloneItemMatch[2], currentRank || rankIdx);
-      if (isNoBreakLuckyRank(currentRank)) {
-        while (result.length > 0 && result[result.length - 1].trim() === '') {
-          result.pop();
-        }
-        if (result.length > 0) {
-          result[result.length - 1] = `${result[result.length - 1].trimEnd()} ${itemLine}`;
-        } else {
-          result.push(itemLine);
-        }
+    if (rankMatch) {
+      const r = Number(rankMatch[1]);
+      if (targetSet.has(r) && !entries.has(r)) {
+        const entry = { rank: r, comments: [], item: '' };
+        entries.set(r, entry);
+        currentEntry = entry;
+        afterLastItem = false;
+        const rest = (rankMatch[2] || '').trim();
+        if (rest) consumeBodyText(entry, rest);
       } else {
-        result.push(itemLine);
+        currentEntry = null;
       }
       continue;
     }
 
-    const inlineItemMatch = line.match(/^(.*?\S)\s*((?:🎁\uFE0F?\s*)?ラッキーアイテム[：:]\s*)(.+)$/);
-    if (inlineItemMatch) {
-      const before = inlineItemMatch[1].trim();
-      const itemLine = replaceOrKeepItem(inlineItemMatch[2], inlineItemMatch[3], currentRank || rankIdx);
-      if (isNoBreakLuckyRank(currentRank)) {
-        result.push(`${before} ${itemLine}`);
-      } else {
-        result.push(before, itemLine);
-      }
+    if (!trimmed || /^━+$/.test(trimmed)) continue;
+
+    if (entries.size === 0) {
+      headerLines.push(trimmed);
       continue;
     }
 
-    result.push(line);
+    if (afterLastItem) {
+      closingLines.push(trimmed);
+      continue;
+    }
+
+    if (currentEntry) {
+      consumeBodyText(currentEntry, trimmed);
+    }
   }
 
-  return result.join('\n').trim();
+  if (entries.size === 0) {
+    return buildFallbackText(monthDay, style, fixedRanking, usedItems);
+  }
+
+  const replaceOrKeepItem = (itemText, offset) => {
+    const cleaned = String(itemText || '').trim();
+    if (!cleaned || usedItems.has(cleaned)) {
+      return pickFreshItem(usedItems, offset);
+    }
+    usedItems.add(cleaned);
+    return cleaned;
+  };
+
+  const out = [];
+  const hasTitle = headerLines.some((l) => l.includes('朝刊chamo'));
+  out.push(hasTitle ? headerLines.join('\n') : defaultTitle, '');
+
+  for (const rank of targetRanks) {
+    if (style === 'compact' && rank === 12) {
+      out.push('━━━━━━━━━━');
+    }
+    const entry = entries.get(rank);
+    const zodiac = fixedRanking[rank - 1];
+    const commentText = entry && entry.comments.length > 0
+      ? entry.comments.join('\n')
+      : FALLBACK_COMMENTS[(rank - 1) % FALLBACK_COMMENTS.length];
+    const itemText = replaceOrKeepItem(entry?.item || '', rank);
+
+    out.push(
+      formatRankHeading(rank, zodiac),
+      commentText,
+      `🎁 ラッキーアイテム：${itemText}`,
+      ''
+    );
+  }
+
+  out.push(
+    closingLines.length > 0
+      ? closingLines.join('\n')
+      : '今日も元気にいってらっしゃい！素敵な一日になりますように☀️'
+  );
+
+  return out.join('\n').trim();
 }
 
-// ===== プロンプト構築 =====
+// ===== プロンプト構築（全順位3行形式） =====
 function buildPrompt(date, monthDay, style, fixedRanking, usedItems, recentPhrases) {
   const titleLine = `${monthDay}🐔朝刊chamo🌟星座占い🌟`;
   const theme = getThemeForDate(date);
 
   const rankingSpec = style === 'compact'
     ? [
-        `👑 1位：${fixedRanking[0]}`,
-        `🥈 2位：${fixedRanking[1]}`,
-        `🥉 3位：${fixedRanking[2]}`,
-        `💦 12位：${fixedRanking[11]}`
+        formatRankHeading(1, fixedRanking[0]),
+        formatRankHeading(2, fixedRanking[1]),
+        formatRankHeading(3, fixedRanking[2]),
+        formatRankHeading(12, fixedRanking[11])
       ].join('\n')
-    : fixedRanking.map((z, idx) => {
-        const label =
-          idx === 0 ? `👑 1位：${z}` :
-          idx === 1 ? `🥈 2位：${z}` :
-          idx === 2 ? `🥉 3位：${z}` :
-          idx === 11 ? `💦 12位：${z}` :
-          `${idx + 1}位：${z}`;
-        return label;
-      }).join('\n');
+    : fixedRanking.map((z, idx) => formatRankHeading(idx + 1, z)).join('\n');
 
   const ngItemsList = Array.from(usedItems).slice(-40).join('、');
   const ngPhrasesList = recentPhrases.slice(0, 12).map((p) => `・「${p}」`).join('\n');
@@ -854,8 +903,7 @@ function buildPrompt(date, monthDay, style, fixedRanking, usedItems, recentPhras
     'Markdown記号（**、*、#、` など）は絶対に使わないでください。',
     '前置き（「承知しました」など）や後書きは一切書かず、そのまま表示・コピーできる占い本文だけを出力してください。',
     '指定された順位と星座の組み合わせは1つも入れ替えず、完全一致で出力してください。',
-    'すべての順位に必ず「🎁 ラッキーアイテム：〇〇」を付け、12星座すべて異なる具体的なアイテムにしてください。',
-    '1位〜3位と10位〜12位は、運勢コメントと「🎁 ラッキーアイテム：〇〇」の間で改行せず同じ1行にしてください。4位〜9位は「🎁 ラッキーアイテム：〇〇」の前に改行を入れて別行にしてください。'
+    'すべての順位に必ず「🎁 ラッキーアイテム：〇〇」を別行で付け、12星座すべて異なる具体的なアイテムにしてください。'
   ].join('\n');
 
   const antiRepeatBlock = [
@@ -872,25 +920,6 @@ function buildPrompt(date, monthDay, style, fixedRanking, usedItems, recentPhras
     ? 'ゲーム「ホワイトアウト・サバイバル」（雪原、採集、加速、集結、英雄ガチャ、砦戦、同盟チャット等）の小ネタを番組風の明るいノリで軽く織り交ぜてください。'
     : '朝のテレビ番組らしく、仕事・勉強・対人・気分転換など日常に寄り添うテンポの良いコメントにしてください。';
 
-  const formatDetail = style === 'compact'
-    ? `【出力フォーマット】
-1行目：${titleLine}
-
-3位と12位の間に ━━━━━━━━━━ を入れ、すべての順位を以下の2行形式で出力する（コメントと🎁 ラッキーアイテムの間は改行しない）：
-（順位見出し行：上記の確定ランキングそのまま）
-（運勢コメント1〜2文） 🎁 ラッキーアイテム：（具体的で重複しないモノ1つ）`
-    : `【出力フォーマット】
-1行目：${titleLine}
-
-・1位〜3位と10位〜12位は以下の2行形式（コメントと🎁 ラッキーアイテムの間は改行せず同じ行にする）：
-（順位見出し行：上記の確定ランキングそのまま）
-（運勢コメント1〜2文） 🎁 ラッキーアイテム：（具体的で重複しないモノ1つ）
-
-・4位〜9位は以下の3行形式（🎁 ラッキーアイテムの前に改行を入れる）：
-（順位見出し行：上記の確定ランキングそのまま）
-（運勢コメント1〜2文）
-🎁 ラッキーアイテム：（具体的で重複しないモノ1つ）`;
-
   const userText = `以下の確定順位とフォーマットに厳密に従って、今日の星座占いを作成してください。
 ${styleNote}
 
@@ -899,7 +928,13 @@ ${antiRepeatBlock}
 【確定ランキング（この順位と星座を絶対に変更しないこと）】
 ${rankingSpec}
 
-${formatDetail}
+【出力フォーマット】
+1行目：${titleLine}
+
+各順位は以下の3行セットで順番に出力する（${style === 'compact' ? '3位と12位の間に ━━━━━━━━━━ を入れる' : '1位〜12位まで全12星座すべて'}）：
+（順位見出し行：上記の確定ランキングそのまま）
+（その星座の今日の運勢コメント1〜2文）
+🎁 ラッキーアイテム：（具体的で重複しないモノ1つ）
 
 最後に、朝の番組らしい元気な締めのひとことを1行添えてください。`;
 
@@ -982,56 +1017,20 @@ async function runGeminiAPI(apiKey, model, { systemText, userText }) {
 // ===== AI不可時の自動組み立て保険 =====
 function buildFallbackText(monthDay, style, fixedRanking, usedItems) {
   const titleLine = `${monthDay}🐔朝刊chamo🌟星座占い🌟`;
-  const commentPool = secureShuffle([
-    '直感が冴えわたる絶好調の一日！迷ったらワクワクする方を選んで大正解です。',
-    '周囲との連携がバッチリ噛み合う日。明るい挨拶がさらにツキを呼び込みます。',
-    '嬉しいニュースや新しい発見がありそう！気になることにはすぐ手を伸ばしてみて。',
-    'コツコツ積み上げてきたことが実を結ぶタイミング。丁寧な対応が好印象につながります。',
-    'ちょっとした気分転換で運気が急上昇！休憩時間に好きな飲み物でリフレッシュしよう。',
-    '対人運が活発な一日。雑談の中に今のあなたにぴったりのヒントが隠れています。',
-    '集中力がぐっと高まる日。優先順位を決めて一気に片付けると達成感バツグン！',
-    '懐かしい人との連絡や再会にツキあり。自分から一言メッセージを送ってみると◎。',
-    '身の回りの整理整頓が開運アクション！デスクやバッグを整えると気持ちもスッキリ。',
-    '焦らずマイペースを貫くのが吉。深呼吸して一つずつ進めればしっかり結果が出ます。',
-    '急な予定変更も柔軟に楽しめそうな日。肩の力を抜いて笑顔で乗り切りましょう。',
-    '無理は禁物な一日。今日は早めに休息をとって明日のためのエネルギーを充電しよう！'
-  ]);
-
-  if (style === 'compact') {
-    const labels = [
-      `👑 1位：${fixedRanking[0]}`,
-      `🥈 2位：${fixedRanking[1]}`,
-      `🥉 3位：${fixedRanking[2]}`,
-      `💦 12位：${fixedRanking[11]}`
-    ];
-    const out = [titleLine, ''];
-    labels.forEach((label, i) => {
-      if (i === 3) out.push('━━━━━━━━━━');
-      out.push(
-        label,
-        `${commentPool[i]} 🎁 ラッキーアイテム：${pickFreshItem(usedItems, i)}`,
-        ''
-      );
-    });
-    out.push('今日も笑顔で素敵な一日をお過ごしください☀️');
-    return out.join('\n');
-  }
+  const commentPool = secureShuffle(FALLBACK_COMMENTS);
+  const targetRanks = style === 'compact' ? [1, 2, 3, 12] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
   const lines = [titleLine, ''];
-  fixedRanking.forEach((z, idx) => {
-    const rank = idx + 1;
-    const label =
-      rank === 1 ? `👑 1位：${z}` :
-      rank === 2 ? `🥈 2位：${z}` :
-      rank === 3 ? `🥉 3位：${z}` :
-      rank === 12 ? `💦 12位：${z}` :
-      `${rank}位：${z}`;
-    const itemLine = `🎁 ラッキーアイテム：${pickFreshItem(usedItems, idx)}`;
-    if (isNoBreakLuckyRank(rank)) {
-      lines.push(label, `${commentPool[idx % commentPool.length]} ${itemLine}`, '');
-    } else {
-      lines.push(label, commentPool[idx % commentPool.length], itemLine, '');
+  targetRanks.forEach((rank, idx) => {
+    if (style === 'compact' && rank === 12) {
+      lines.push('━━━━━━━━━━');
     }
+    lines.push(
+      formatRankHeading(rank, fixedRanking[rank - 1]),
+      commentPool[idx % commentPool.length],
+      `🎁 ラッキーアイテム：${pickFreshItem(usedItems, idx)}`,
+      ''
+    );
   });
   lines.push('今日も元気にいってらっしゃい！素敵な一日になりますように☀️');
   return lines.join('\n');
@@ -1207,7 +1206,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     const content = rawContent
-      ? enforceRankingAndUniqueItems(rawContent, fixedRanking, style, usedItems)
+      ? enforceRankingAndUniqueItems(rawContent, monthDay, fixedRanking, style, usedItems)
       : buildFallbackText(monthDay, style, fixedRanking, usedItems);
 
     if (!usedModel) usedModel = 'auto-template';
