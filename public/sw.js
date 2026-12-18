@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wos-notice-v10';
+const CACHE_NAME = 'wos-notice-v11';
 const APP_SHELL = [
   '/style.css',
   '/app.js',
