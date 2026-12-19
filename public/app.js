@@ -138,7 +138,7 @@
           }))
           .filter((c) => c.label || c.text);
 
-  // ===== 占い順位別テキスト抽出 =====
+  // ===== 占い順位別テキスト抽出＆コピー用整形 =====
   const detectRankFromLine = (line) => {
     const trimmed = String(line || '').trim();
     if (!trimmed) return 0;
@@ -149,6 +149,28 @@
     if (!m) return 0;
     const r = Number(m[1]);
     return r >= 1 && r <= 12 ? r : 0;
+  };
+
+  // コピー時のみ「ラッキーアイテム」行の直前の改行を詰めて1行にする（元の本文・生成結果には非影響）
+  const joinLuckyItemsForCopy = (rawText) => {
+    const lines = String(rawText || '').split(/\r?\n/);
+    const out = [];
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^(?:(?:🎁\uFE0F?|・)\s*)?ラッキーアイテム[：:]/.test(trimmed)) {
+        while (out.length > 0 && out[out.length - 1].trim() === '') {
+          out.pop();
+        }
+        if (out.length > 0) {
+          out[out.length - 1] = `${out[out.length - 1].trimEnd()} ${trimmed}`;
+        } else {
+          out.push(trimmed);
+        }
+      } else {
+        out.push(line);
+      }
+    }
+    return out.join('\n').trim();
   };
 
   const extractHoroscopeRange = (fullText, startRank, endRank) => {
@@ -1061,7 +1083,8 @@
   $('copyHoroscopeBtn')?.addEventListener('click', async () => {
     const t = ($('horoscopeText')?.value || '').trim();
     if (!t) return alert('先に「✨ 占いを生成」を押してください。');
-    if (await copyText(t)) showToast(`占い本文をコピーしました！（${t.length}文字）`);
+    const formatted = joinLuckyItemsForCopy(t);
+    if (await copyText(formatted)) showToast(`占い本文をコピーしました！（${formatted.length}文字）`);
   });
 
   // 順位別コピーボタン（1〜3 / 4〜6 / 7〜9 / 10〜12）
@@ -1075,8 +1098,9 @@
       if (!chunk) {
         return alert(`${start}位〜${end}位の内容が見つかりませんでした。`);
       }
-      if (await copyText(chunk)) {
-        showToast(`${start}位〜${end}位をコピーしました！（${chunk.length}文字）`);
+      const formatted = joinLuckyItemsForCopy(chunk);
+      if (await copyText(formatted)) {
+        showToast(`${start}位〜${end}位をコピーしました！（${formatted.length}文字）`);
       } else {
         alert('コピーに失敗しました。手動で選択してコピーしてください。');
       }
