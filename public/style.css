@@ -1118,3 +1118,14 @@ body.is-dragging {
   font-size: 0.84rem;
   white-space: nowrap;
 }
+
+/* ===== 占い：今日／明日切替ボタン ===== */
+.horoscope-day-btns {
+  display: inline-flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.horoscope-day-btns .btn {
+  min-width: 64px;
+}
