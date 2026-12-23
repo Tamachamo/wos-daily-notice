@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <link rel="stylesheet" href="/style.css?v=8" />
+  <link rel="stylesheet" href="/style.css?v=13" />
 </head>
 <body>
   <header class="app-header">
@@ -234,25 +234,29 @@
         <h2 class="section-title">🔮 朝刊chamo🌟星座占い🌟 作成</h2>
         <p class="hint">指定した占いの順位をベースに、直近14日間とかぶらない文章・ラッキーアイテムを自動作成します。</p>
 
-        <div class="date-row" style="margin-bottom: 12px;">
-          <input type="date" id="horoscopeDate" class="input" />
-          <span id="horoscopeDatePreview" class="date-badge"></span>
-        </div>
+　　<div class="date-row" style="margin-bottom: 12px;">
+       <input type="date" id="horoscopeDate" class="input" />
+       <div class="horoscope-day-btns" role="group" aria-label="対象日切替">
+         <button type="button" id="horoscopeTodayBtn" class="btn btn-primary btn-sm">今日</button>
+         <button type="button" id="horoscopeTomorrowBtn" class="btn btn-secondary btn-sm">明日</button>
+       </div>
+       <span id="horoscopeDatePreview" class="date-badge"></span>
+     </div>
 
         <!-- 順位の決め方（占い指定） -->
         <div class="horoscope-source-box">
           <label for="horoscopeSourceMode" class="label">🎯 順位の決め方（占いの指定）</label>
           <select id="horoscopeSourceMode" class="select">
-            <option value="line_fortune" selected>🌟 LINE占い（デフォルト：fortune.line.me）</option>
-            <option value="auto_web">🌐 Webの今日の12星座ランキングから取得（偏り補正付き）</option>
-            <option value="custom_url">🔗 好きな占いサイトのURLを指定して順位を反映</option>
-            <option value="paste_rank">📋 他の占いランキングを貼り付けて順位だけ反映</option>
-            <option value="fair_shuffle">⚖️ 偏りなし均等ローテーション（過去履歴から自動調整）</option>
-          </select>
+         <option value="line_fortune" selected>🌟 LINE占い（デフォルト：今日／明日を自動切替）</option>
+         <option value="auto_web">🌐 Webの12星座ランキングから取得（偏り補正付き）</option>
+         <option value="custom_url">🔗 好きな占いサイトのURLを指定して順位を反映</option>
+         <option value="paste_rank">📋 他の占いランキングを貼り付けて順位だけ反映</option>
+         <option value="fair_shuffle">⚖️ 偏りなし均等ローテーション（過去履歴から自動調整）</option>
+       </select>
 
-          <p id="horoscopeDefaultNote" class="hint" style="margin: 2px 0 0;">
-            参照元：<a href="https://fortune.line.me/horoscope/" target="_blank" rel="noopener" style="color: var(--primary);">https://fortune.line.me/horoscope/</a>（読み取れない場合はWeb検索＋偏り補正へ自動切替します）
-          </p>
+       <p id="horoscopeDefaultNote" class="hint" style="margin: 2px 0 0;">
+         参照元（<span id="horoscopeDefaultNoteTarget">今日分</span>）：<a id="horoscopeDefaultNoteLink" href="https://fortune.line.me/horoscope/" target="_blank" rel="noopener" style="color: var(--primary);">https://fortune.line.me/horoscope/</a>（読み取れない場合はWeb検索＋偏り補正へ自動切替します）
+       </p>
 
 
           <div id="horoscopeUrlArea" class="horoscope-source-sub hidden">
@@ -535,6 +539,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=12"></script>
+  <script src="/app.js?v=13"></script>
 </body>
 </html>
