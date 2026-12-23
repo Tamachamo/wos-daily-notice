@@ -1,6 +1,8 @@
 (() => {
   const LAST_KEY = 'wos_last_alliance_id';
   const DEF_ORDER = ['free_top', 'schedule', 'events', 'free_bottom'];
+  const LINE_FORTUNE_TODAY_URL = 'https://fortune.line.me/horoscope/';
+  const LINE_FORTUNE_TOMORROW_URL = 'https://fortune.line.me/horoscope/tomorrow/';
   const $ = (id) => document.getElementById(id);
 
   const state = {
@@ -53,6 +55,15 @@
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
+
+  const addDaysISO = (iso, days) => {
+    const [y, m, d] = String(iso || todayISO()).split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    dt.setDate(dt.getDate() + days);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  };
+
+  const tomorrowISO = () => addDaysISO(todayISO(), 1);
 
   const fmtDate = (iso) => {
     if (!iso) return '';
@@ -338,12 +349,52 @@
     });
   };
 
-  // ===== 星座占い（順位指定＋重複ゼロ） =====
+  // ===== 星座占い（今日／明日切替＋順位指定＋重複ゼロ） =====
+  const getHoroscopeDayTarget = () => {
+    const selected = $('horoscopeDate')?.value || todayISO();
+    return selected === tomorrowISO() ? 'tomorrow' : 'today';
+  };
+
   const updateHoroscopeSourceUI = () => {
     const mode = $('horoscopeSourceMode')?.value || 'line_fortune';
+    const selected = $('horoscopeDate')?.value || todayISO();
+    const isToday = selected === todayISO();
+    const isTomorrow = selected === tomorrowISO();
+
+    const todayBtn = $('horoscopeTodayBtn');
+    const tomorrowBtn = $('horoscopeTomorrowBtn');
+    if (todayBtn) {
+      todayBtn.classList.toggle('btn-primary', isToday);
+      todayBtn.classList.toggle('btn-secondary', !isToday);
+      todayBtn.setAttribute('aria-pressed', String(isToday));
+    }
+    if (tomorrowBtn) {
+      tomorrowBtn.classList.toggle('btn-primary', isTomorrow);
+      tomorrowBtn.classList.toggle('btn-secondary', !isTomorrow);
+      tomorrowBtn.setAttribute('aria-pressed', String(isTomorrow));
+    }
+
+    const noteLink = $('horoscopeDefaultNoteLink');
+    const noteTarget = $('horoscopeDefaultNoteTarget');
+    const refUrl = isTomorrow ? LINE_FORTUNE_TOMORROW_URL : LINE_FORTUNE_TODAY_URL;
+    if (noteLink) {
+      noteLink.href = refUrl;
+      noteLink.textContent = refUrl;
+    }
+    if (noteTarget) {
+      noteTarget.textContent = isTomorrow ? '明日分' : '今日分';
+    }
+
     $('horoscopeDefaultNote')?.classList.toggle('hidden', mode !== 'line_fortune');
     $('horoscopeUrlArea')?.classList.toggle('hidden', mode !== 'custom_url');
     $('horoscopePasteArea')?.classList.toggle('hidden', mode !== 'paste_rank');
+  };
+
+  const setHoroscopeDate = (iso) => {
+    if ($('horoscopeDate')) $('horoscopeDate').value = iso;
+    if ($('horoscopeDatePreview')) $('horoscopeDatePreview').textContent = fmtDate(iso);
+    updateHoroscopeSourceUI();
+    loadCachedHoroscope();
   };
 
   const updateHoroscopeShareUI = () => {
@@ -381,6 +432,7 @@
     if (!ta) return;
     const date = $('horoscopeDate')?.value || todayISO();
     const style = $('horoscopeStyle')?.value || 'ranking';
+    const dayLabel = date === tomorrowISO() ? '明日' : date === todayISO() ? '今日' : fmtDate(date);
     try {
       const d = await api(`/api/horoscope?date=${encodeURIComponent(date)}&style=${encodeURIComponent(style)}`);
       ta.value = d.content || '';
@@ -390,7 +442,7 @@
       if (meta) {
         meta.textContent = d.cached
           ? `✅ ${fmtDate(date)}の保存済み占いを読み込みました（順位元：${d.source_label || '保存済み'}）`
-          : '「✨ 占いを生成」を押すと、今日の星座占いを作成して共有URLを発行します。';
+          : `「✨ 占いを生成」を押すと、${dayLabel}の星座占いを作成して共有URLを発行します。`;
       }
     } catch {
       state.horoscopeShareId = '';
@@ -408,6 +460,7 @@
 
     const date = $('horoscopeDate')?.value || todayISO();
     const dateLabel = fmtDate(date);
+    const dayTarget = getHoroscopeDayTarget();
     const style = $('horoscopeStyle')?.value || 'ranking';
     const sourceMode = $('horoscopeSourceMode')?.value || 'line_fortune';
     const sourceUrl = ($('horoscopeSourceUrl')?.value || '').trim();
@@ -415,12 +468,15 @@
 
     if (genBtn) genBtn.disabled = true;
     if (regenBtn) regenBtn.disabled = true;
-    if (meta) meta.textContent = '✨ 順位の取得と、過去履歴とかぶらない占い文章・アイテムを作成中...';
+    if (meta) {
+      meta.textContent = `✨ ${dayTarget === 'tomorrow' ? '明日分' : '今日分'}の順位取得と、過去履歴とかぶらない占い文章・アイテムを作成中...`;
+    }
 
     try {
       const d = await api('/api/horoscope', 'POST', {
         date,
         dateLabel,
+        dayTarget,
         style,
         sourceMode,
         sourceUrl,
@@ -1070,8 +1126,11 @@
   });
 
   // 独立した占いタブのイベント
+  $('horoscopeTodayBtn')?.addEventListener('click', () => setHoroscopeDate(todayISO()));
+  $('horoscopeTomorrowBtn')?.addEventListener('click', () => setHoroscopeDate(tomorrowISO()));
   $('horoscopeDate')?.addEventListener('change', () => {
     if ($('horoscopeDatePreview')) $('horoscopeDatePreview').textContent = fmtDate($('horoscopeDate').value);
+    updateHoroscopeSourceUI();
     loadCachedHoroscope();
   });
   $('horoscopeSourceMode')?.addEventListener('change', updateHoroscopeSourceUI);
