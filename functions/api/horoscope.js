@@ -1,4 +1,5 @@
 const LINE_FORTUNE_URL = 'https://fortune.line.me/horoscope/';
+const LINE_FORTUNE_TOMORROW_URL = 'https://fortune.line.me/horoscope/tomorrow/';
 
 const WORKERS_MODELS = [
   '@cf/google/gemma-4-26b-a4b-it',
@@ -103,6 +104,11 @@ function generateShareId() {
 function getTodayJST() {
   const now = new Date(Date.now() + 9 * 60 * 60 * 1000);
   return now.toISOString().slice(0, 10);
+}
+
+function getTomorrowJST() {
+  const tomorrow = new Date(Date.now() + (9 + 24) * 60 * 60 * 1000);
+  return tomorrow.toISOString().slice(0, 10);
 }
 
 function formatMonthDay(date, dateLabel) {
@@ -504,7 +510,7 @@ function extractRankingFromJsonLikeText(rawScript) {
 function extractRankingFromAnchors(html) {
   const slots = new Array(12).fill('');
   const used = new Set();
-  const anchorRe = /<a\b[^>]*href=["']([^"']*\/horoscope\/(aries|taurus|gemini|cancer|leo|virgo|libra|scorpio|scorpius|sagittarius|capricorn|aquarius|pisces)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  const anchorRe = /<a\b[^>]*href=["']([^"']*\/horoscope\/(?:today\/|tomorrow\/)?(aries|taurus|gemini|cancer|leo|virgo|libra|scorpio|scorpius|sagittarius|capricorn|aquarius|pisces)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
 
   for (const m of String(html || '').matchAll(anchorRe)) {
     const z = normalizeZodiacToken(m[2], true);
@@ -710,12 +716,13 @@ async function fetchFromCustomUrl(targetUrl) {
   };
 }
 
-async function searchWebHoroscopes(monthDay) {
+async function searchWebHoroscopes(monthDay, isTomorrow = false) {
+  const dayWord = isTomorrow ? '明日' : '今日';
   const queries = [
     `https://www.bing.com/news/search?q=${encodeURIComponent(`${monthDay} 12星座占い ランキング`)}&format=rss&mkt=ja-JP`,
-    `https://www.bing.com/news/search?q=${encodeURIComponent('今日の運勢 12星座占い 1位 12位')}&format=rss&mkt=ja-JP`,
+    `https://www.bing.com/news/search?q=${encodeURIComponent(`${dayWord}の運勢 12星座占い 1位 12位`)}&format=rss&mkt=ja-JP`,
     `https://news.google.com/rss/search?q=${encodeURIComponent(`${monthDay} 星座占い ランキング`)}&hl=ja&gl=JP&ceid=JP:ja`,
-    `https://news.google.com/rss/search?q=${encodeURIComponent('今日の12星座占い ランキング')}&hl=ja&gl=JP&ceid=JP:ja`
+    `https://news.google.com/rss/search?q=${encodeURIComponent(`${dayWord}の12星座占い ランキング`)}&hl=ja&gl=JP&ceid=JP:ja`
   ];
 
   const results = await Promise.all(
@@ -920,7 +927,7 @@ function buildPrompt(date, monthDay, style, fixedRanking, usedItems, recentPhras
     ? 'ゲーム「ホワイトアウト・サバイバル」（雪原、採集、加速、集結、英雄ガチャ、砦戦、同盟チャット等）の小ネタを番組風の明るいノリで軽く織り交ぜてください。'
     : '朝のテレビ番組らしく、仕事・勉強・対人・気分転換など日常に寄り添うテンポの良いコメントにしてください。';
 
-  const userText = `以下の確定順位とフォーマットに厳密に従って、今日の星座占いを作成してください。
+  const userText = `以下の確定順位とフォーマットに厳密に従って、${monthDay}の星座占いを作成してください。
 ${styleNote}
 
 ${antiRepeatBlock}
@@ -933,7 +940,7 @@ ${rankingSpec}
 
 各順位は以下の3行セットで順番に出力する（${style === 'compact' ? '3位と12位の間に ━━━━━━━━━━ を入れる' : '1位〜12位まで全12星座すべて'}）：
 （順位見出し行：上記の確定ランキングそのまま）
-（その星座の今日の運勢コメント1〜2文）
+（その星座の運勢コメント1〜2文）
 🎁 ラッキーアイテム：（具体的で重複しないモノ1つ）
 
 最後に、朝の番組らしい元気な締めのひとことを1行添えてください。`;
@@ -1106,6 +1113,15 @@ export async function onRequestPost({ request, env }) {
     const dailyLimit = Number(env.HOROSCOPE_DAILY_LIMIT) || DEFAULT_DAILY_LIMIT;
     const usageDate = getTodayJST();
 
+    const isTomorrow = body.dayTarget === 'tomorrow'
+      ? true
+      : body.dayTarget === 'today'
+        ? false
+        : date === getTomorrowJST();
+    const lineUrl = isTomorrow ? LINE_FORTUNE_TOMORROW_URL : LINE_FORTUNE_URL;
+    const lineLabel = isTomorrow ? 'LINE占い・明日' : 'LINE占い';
+    const lineHost = isTomorrow ? 'fortune.line.me/horoscope/tomorrow' : 'fortune.line.me';
+
     let existingShareId = '';
     let limitReached = false;
 
@@ -1135,18 +1151,18 @@ export async function onRequestPost({ request, env }) {
 
     if (sourceMode === 'line_fortune') {
       try {
-        const fetched = await fetchFromCustomUrl(LINE_FORTUNE_URL);
+        const fetched = await fetchFromCustomUrl(lineUrl);
         partialSlots = fetched.slots || [];
         sourceLabel = fetched.matchedCount >= 12
-          ? 'LINE占い (fortune.line.me / 12星座抽出)'
-          : `LINE占い (fortune.line.me / ${fetched.matchedCount}星座抽出・不足分は偏り補正)`;
+          ? `${lineLabel} (${lineHost} / 12星座抽出)`
+          : `${lineLabel} (${lineHost} / ${fetched.matchedCount}星座抽出・不足分は偏り補正)`;
       } catch (err) {
-        const webRes = await searchWebHoroscopes(monthDay);
+        const webRes = await searchWebHoroscopes(monthDay, isTomorrow);
         partialSlots = Array.isArray(webRes?.slots) ? webRes.slots : [];
         const shortReason = /HTTP \d+/.test(err.message) ? err.message : 'JS描画等';
         sourceLabel = (webRes?.matchedCount || 0) > 0
-          ? `LINE占い取得不可(${shortReason}) → Web検索 (${webRes.matchedCount}星座抽出)`
-          : `LINE占い取得不可(${shortReason}) → Web検索＋偏り補正`;
+          ? `${lineLabel}取得不可(${shortReason}) → Web検索 (${webRes.matchedCount}星座抽出)`
+          : `${lineLabel}取得不可(${shortReason}) → Web検索＋偏り補正`;
       }
     } else if (sourceMode === 'custom_url') {
       if (!sourceUrl) {
@@ -1168,7 +1184,7 @@ export async function onRequestPost({ request, env }) {
     } else if (sourceMode === 'fair_shuffle') {
       sourceLabel = '均等ローテーション（偏り補正）';
     } else {
-      const webRes = await searchWebHoroscopes(monthDay);
+      const webRes = await searchWebHoroscopes(monthDay, isTomorrow);
       partialSlots = Array.isArray(webRes?.slots) ? webRes.slots : [];
       sourceLabel = (webRes?.matchedCount || 0) > 0
         ? `Webランキング反映 (${webRes.matchedCount}星座抽出)`
