@@ -46,6 +46,11 @@ function isPublicRoute(url, request) {
     return true;
   }
 
+  // 3-2. おみくじ本体のみパスコード不要（/omikuji-all はここに入れないことで管理者パスコード保護）
+  if (path === '/omikuji' || path === '/omikuji/' || path === '/omikuji.html') {
+    return true;
+  }
+
   // 4. 同盟ごとの外部共有URL（/?share=xxx）はパスコード不要
   if ((path === '/' || path === '/index.html') && (url.searchParams.get('share') || '').trim() !== '') {
     return true;
