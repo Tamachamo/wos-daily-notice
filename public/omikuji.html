@@ -14,8 +14,6 @@
       --border: #5c2b3a;
       --gold: #f5c542;
       --gold-soft: #fde68a;
-      --red: #dc2626;
-      --red-dark: #991b1b;
       --text: #fff7ed;
       --muted: #d6b8c0;
       --ice: #7dd3fc;
@@ -68,56 +66,23 @@
       color: #fecaca;
     }
 
-    /* タブ切替（2列） */
-    .tabs {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
-      background: rgba(0, 0, 0, 0.35);
-      padding: 6px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      margin-bottom: 14px;
-    }
-    .tab-btn {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-size: 0.88rem;
-      font-weight: 700;
-      padding: 11px 8px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: 0.18s;
-    }
-    .tab-btn.active {
-      background: linear-gradient(135deg, var(--red), var(--red-dark));
-      color: #fff;
-      box-shadow: 0 3px 10px rgba(220, 38, 38, 0.4);
-    }
-
-    /* パネル・カード */
-    .panel { display: none; }
-    .panel.active { display: block; }
+    /* カード */
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 16px;
+      padding: 20px 16px;
       margin-bottom: 14px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      text-align: center;
     }
     .card-title {
-      margin: 0 0 10px;
-      font-size: 0.98rem;
+      margin: 0 0 8px;
+      font-size: 1rem;
       color: var(--gold-soft);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
     }
     .hint {
-      margin: 0 0 12px;
+      margin: 0 0 14px;
       font-size: 0.82rem;
       color: var(--muted);
     }
@@ -135,97 +100,28 @@
       text-align: center;
     }
 
-    /* 出目スロット */
-    .slots {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .slot {
-      background: var(--card-sub);
-      border: 2px dashed var(--border);
-      border-radius: 14px;
-      padding: 12px 6px;
-      text-align: center;
-      cursor: pointer;
-      transition: 0.15s;
-    }
-    .slot.active-slot {
-      border-color: var(--gold);
-      border-style: solid;
-      box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.2);
-    }
-    .slot.filled {
-      border-style: solid;
-      border-color: rgba(245, 197, 66, 0.65);
-    }
-    .slot-label {
-      font-size: 0.72rem;
-      color: var(--muted);
-      display: block;
-      margin-bottom: 4px;
-    }
-    .slot-val {
-      font-size: 2rem;
-      font-weight: 800;
-      line-height: 1.1;
-      color: var(--gold);
-      min-height: 2.2rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    /* サイコロ入力ボタン */
-    .dice-pad {
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .die-btn {
-      background: #fff7ed;
-      color: #450a0a;
-      border: 2px solid var(--gold);
-      border-radius: 12px;
-      padding: 10px 0;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      font-weight: 800;
-      transition: 0.12s;
-    }
-    .die-btn:active { transform: scale(0.94); }
-    .die-btn .pip { font-size: 1.55rem; line-height: 1; }
-    .die-btn .num { font-size: 0.75rem; }
-    .die-btn.red-pip .pip { color: #dc2626; }
-
-    /* アプリで振るサイコロ */
+    /* サイコロ演出 */
     .roll-stage {
       display: flex;
       justify-content: center;
       gap: 14px;
-      margin: 10px 0 18px;
+      margin: 12px 0 20px;
     }
     .die-box {
-      width: 78px;
-      height: 78px;
+      width: 82px;
+      height: 82px;
       border-radius: 18px;
       background: linear-gradient(145deg, #ffffff, #f3e8e2);
       color: #1f2937;
       border: 3px solid var(--gold);
       box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
       font-weight: 900;
     }
     .die-box.rolling { animation: shake 0.16s infinite; }
-    .die-box .big-pip { font-size: 2.6rem; line-height: 1; }
+    .die-box .big-pip { font-size: 2.8rem; line-height: 1; }
     .die-box .big-pip.is-one { color: #dc2626; }
     @keyframes shake {
       0% { transform: rotate(-8deg) scale(1.04); }
@@ -233,15 +129,15 @@
       100% { transform: rotate(-8deg) scale(1.04); }
     }
 
-    /* ボタン共通 */
+    /* ボタン */
     .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .btn {
       flex: 1;
       min-width: 120px;
-      padding: 11px 14px;
+      padding: 12px 14px;
       border-radius: 12px;
       border: 1px solid var(--border);
-      font-size: 0.9rem;
+      font-size: 0.92rem;
       font-weight: 700;
       cursor: pointer;
       transition: 0.15s;
@@ -262,17 +158,6 @@
       background: linear-gradient(135deg, #ef4444, #991b1b);
       border-color: #fca5a5;
       color: #fff;
-    }
-    .btn-ghost {
-      background: var(--card-sub);
-      color: var(--text);
-    }
-    .btn-sm {
-      flex: 0 0 auto;
-      min-width: auto;
-      padding: 6px 12px;
-      font-size: 0.78rem;
-      border-radius: 9px;
     }
 
     /* 運勢結果カード */
@@ -357,8 +242,8 @@
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     @media (max-width: 480px) {
-      .dice-pad { grid-template-columns: repeat(3, 1fr); }
-      .die-box { width: 68px; height: 68px; }
+      .die-box { width: 70px; height: 70px; }
+      .die-box .big-pip { font-size: 2.4rem; }
     }
   </style>
 </head>
@@ -367,65 +252,27 @@
     <header class="hero">
       <div class="hero-badge">NEW YEAR FORTUNE</div>
       <h1>🎍🌅朝刊chamo新春開運おみくじ🎲✨</h1>
-      <p>ホワサバのチャットでサイコロを3回振って、出た目で今年の運勢をチェック！</p>
+      <p>サイコロを3回振って、今年の新春運勢をチェックしよう！</p>
     </header>
 
-    <nav class="tabs" role="tablist">
-      <button type="button" class="tab-btn active" data-tab="input">🔢 出目入力</button>
-      <button type="button" class="tab-btn" data-tab="roll">🎲 アプリで振る</button>
-    </nav>
+    <section class="card">
+      <h2 class="card-title">🎲 新春おみくじを引く</h2>
+      <p class="hint">※この抽選は <strong>1端末1回限り</strong> です（出た目と結果は自動保存されます）。</p>
 
-    <!-- ① 出目入力タブ -->
-    <section id="panel-input" class="panel active">
-      <div class="card">
-        <div class="card-title">
-          <span>出た目を3つ選択（順不同）</span>
-          <button type="button" id="clearInputBtn" class="btn btn-ghost btn-sm">クリア</button>
-        </div>
-        <p class="hint">下のサイコロボタンを3回タップしてください（枠をタップするとその位置だけ変更できます）。</p>
+      <div id="rollLockNotice" class="lock-notice hidden" role="status" aria-live="polite"></div>
 
-        <div class="slots">
-          <div class="slot active-slot" data-slot="0">
-            <span class="slot-label">1回目</span>
-            <div class="slot-val" id="slotVal0">?</div>
-          </div>
-          <div class="slot" data-slot="1">
-            <span class="slot-label">2回目</span>
-            <div class="slot-val" id="slotVal1">?</div>
-          </div>
-          <div class="slot" data-slot="2">
-            <span class="slot-label">3回目</span>
-            <div class="slot-val" id="slotVal2">?</div>
-          </div>
-        </div>
-
-        <div class="dice-pad" id="dicePad"></div>
+      <div class="roll-stage">
+        <div class="die-box" id="rollDie0"><span class="big-pip is-one">⚀</span></div>
+        <div class="die-box" id="rollDie1"><span class="big-pip">⚁</span></div>
+        <div class="die-box" id="rollDie2"><span class="big-pip">⚂</span></div>
       </div>
 
-      <div id="inputResultArea"></div>
-    </section>
-
-    <!-- ② アプリで振るタブ -->
-    <section id="panel-roll" class="panel">
-      <div class="card" style="text-align:center;">
-        <h2 class="card-title" style="justify-content:center;">🎲 アプリ上で新春おみくじを引く</h2>
-        <p class="hint">※この抽選は <strong>1端末1回限り</strong> です（出た目と結果は自動保存されます）。</p>
-
-        <div id="rollLockNotice" class="lock-notice hidden" role="status" aria-live="polite"></div>
-
-        <div class="roll-stage">
-          <div class="die-box" id="rollDie0"><span class="big-pip">⚀</span></div>
-          <div class="die-box" id="rollDie1"><span class="big-pip">⚁</span></div>
-          <div class="die-box" id="rollDie2"><span class="big-pip">⚂</span></div>
-        </div>
-
-        <div class="btn-row">
-          <button type="button" id="rollBtn" class="btn btn-red">🎲 サイコロを3回振る！（1回限り）</button>
-        </div>
+      <div class="btn-row">
+        <button type="button" id="rollBtn" class="btn btn-red">🎲 サイコロを3回振る！（1回限り）</button>
       </div>
-
-      <div id="rollResultArea"></div>
     </section>
+
+    <div id="rollResultArea"></div>
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -498,16 +345,10 @@
 
       const FORTUNE_MAP = new Map(FORTUNES.map((f) => [f.k, f]));
 
-      // 状態
-      const inputDice = [null, null, null];
-      let activeSlot = 0;
       let isRolling = false;
       let toastTimer = null;
 
-      // 要素取得
       const toastEl = document.getElementById('toast');
-      const dicePad = document.getElementById('dicePad');
-      const inputResultArea = document.getElementById('inputResultArea');
       const rollResultArea = document.getElementById('rollResultArea');
       const rollLockNotice = document.getElementById('rollLockNotice');
       const rollBtn = document.getElementById('rollBtn');
@@ -543,8 +384,7 @@
 
       function lookupFortune(nums) {
         const sorted = [...nums].map(Number).sort((a, b) => a - b);
-        const key = sorted.join('-');
-        return FORTUNE_MAP.get(key) || null;
+        return FORTUNE_MAP.get(sorted.join('-')) || null;
       }
 
       // ===== 1端末1回保存ヘルパー（localStorage + Cookie 二重保存） =====
@@ -631,11 +471,10 @@
       }
 
       function buildShareText(fortune, rawNums) {
-        const displayNums = rawNums && rawNums.length === 3 ? rawNums : fortune.k.split('-').map(Number);
-        const sum = displayNums.reduce((s, n) => s + n, 0);
+        const sum = rawNums.reduce((s, n) => s + n, 0);
         return [
           '🎍🌅朝刊chamo新春開運おみくじ🎲✨',
-          `出目：🎲${displayNums.join('・🎲')}（合計${sum}）`,
+          `出目：🎲${rawNums.join('・🎲')}（合計${sum}）`,
           `運勢：【${fortune.r}】`,
           `✨総合運：${fortune.g}`,
           `❄️ホワサバ運：${fortune.w}`,
@@ -644,16 +483,12 @@
         ].join('\n');
       }
 
-      function renderResultCard(container, fortune, rawNums, options = {}) {
-        if (!fortune) {
-          container.innerHTML = '';
-          return;
-        }
+      function renderResultCard(fortune, rawNums, rolledAt) {
         const sum = rawNums.reduce((s, n) => s + n, 0);
         const shareText = buildShareText(fortune, rawNums);
-        const rolledAtText = options.rolledAt ? formatRolledAt(options.rolledAt) : '';
+        const rolledAtText = rolledAt ? formatRolledAt(rolledAt) : '';
 
-        container.innerHTML = `
+        rollResultArea.innerHTML = `
           <article class="result-card">
             <div class="result-head">
               <div class="result-dice">出目：${rawNums.map((n) => `${PIPS[n]} ${n}`).join(' ／ ')}（合計 ${sum}）</div>
@@ -684,7 +519,7 @@
           </article>
         `;
 
-        container.querySelector('.copy-result-btn').addEventListener('click', async () => {
+        rollResultArea.querySelector('.copy-result-btn').addEventListener('click', async () => {
           if (await copyText(shareText)) {
             showToast('チャット用にコピーしました！');
           } else {
@@ -693,65 +528,6 @@
         });
       }
 
-      // ===== タブ切り替え =====
-      document.querySelectorAll('.tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const target = btn.dataset.tab;
-          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
-          document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${target}`));
-        });
-      });
-
-      // ===== ① 出目入力 =====
-      function updateSlotsUI() {
-        for (let i = 0; i < 3; i++) {
-          const slotEl = document.querySelector(`.slot[data-slot="${i}"]`);
-          const valEl = document.getElementById(`slotVal${i}`);
-          const v = inputDice[i];
-          valEl.textContent = v ? `${PIPS[v]} ${v}` : '?';
-          slotEl.classList.toggle('filled', v !== null);
-          slotEl.classList.toggle('active-slot', i === activeSlot);
-        }
-        if (inputDice.every((v) => v !== null)) {
-          const fortune = lookupFortune(inputDice);
-          renderResultCard(inputResultArea, fortune, inputDice);
-        } else {
-          inputResultArea.innerHTML = '';
-        }
-      }
-
-      for (let n = 1; n <= 6; n++) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = `die-btn${n === 1 ? ' red-pip' : ''}`;
-        b.innerHTML = `<span class="pip">${PIPS[n]}</span><span class="num">${n}</span>`;
-        b.addEventListener('click', () => {
-          inputDice[activeSlot] = n;
-          const nextEmpty = inputDice.findIndex((v) => v === null);
-          if (nextEmpty !== -1) {
-            activeSlot = nextEmpty;
-          } else {
-            activeSlot = (activeSlot + 1) % 3;
-          }
-          updateSlotsUI();
-        });
-        dicePad.appendChild(b);
-      }
-
-      document.querySelectorAll('.slot').forEach((el) => {
-        el.addEventListener('click', () => {
-          activeSlot = Number(el.dataset.slot);
-          updateSlotsUI();
-        });
-      });
-
-      document.getElementById('clearInputBtn').addEventListener('click', () => {
-        inputDice[0] = inputDice[1] = inputDice[2] = null;
-        activeSlot = 0;
-        updateSlotsUI();
-      });
-
-      // ===== ② アプリで振る（1端末1回限定） =====
       function setRollDiceDisplay(nums) {
         nums.forEach((n, idx) => {
           const box = document.getElementById(`rollDie${idx}`);
@@ -775,7 +551,7 @@
           : '🔒 この端末ではすでに抽選済みです（再抽選不可）';
         rollLockNotice.classList.remove('hidden');
 
-        renderResultCard(rollResultArea, fortune, record.nums, { rolledAt: record.rolledAt });
+        renderResultCard(fortune, record.nums, record.rolledAt);
       }
 
       rollBtn.addEventListener('click', () => {
@@ -831,7 +607,6 @@
       });
 
       // 初期化
-      updateSlotsUI();
       const savedRoll = loadSavedRoll();
       if (savedRoll) {
         applyRolledState(savedRoll);
