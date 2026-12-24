@@ -68,10 +68,10 @@
       color: #fecaca;
     }
 
-    /* タブ切替 */
+    /* タブ切替（2列） */
     .tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 6px;
       background: rgba(0, 0, 0, 0.35);
       padding: 6px;
@@ -83,9 +83,9 @@
       border: none;
       background: transparent;
       color: var(--muted);
-      font-size: 0.84rem;
+      font-size: 0.88rem;
       font-weight: 700;
-      padding: 10px 6px;
+      padding: 11px 8px;
       border-radius: 10px;
       cursor: pointer;
       transition: 0.18s;
@@ -336,68 +336,6 @@
     .info-box.wos .info-label { color: var(--ice); }
     .info-text { margin: 0; font-size: 0.93rem; }
 
-    /* 一覧画面 */
-    .filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .input, .select {
-      flex: 1;
-      min-width: 140px;
-      padding: 9px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--card-sub);
-      color: var(--text);
-      font-size: 0.88rem;
-    }
-    .list-count {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin: 0 0 10px;
-    }
-    .all-list { display: grid; gap: 10px; }
-    .list-item {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 13px;
-    }
-    .list-item-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-      padding-bottom: 8px;
-      border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
-    }
-    .list-meta {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .combo-badge {
-      background: var(--card-sub);
-      border: 1px solid var(--gold);
-      color: var(--gold-soft);
-      font-weight: 800;
-      font-size: 0.82rem;
-      padding: 2px 9px;
-      border-radius: 8px;
-    }
-    .rank-label { font-weight: 800; font-size: 1rem; color: var(--gold); }
-    .list-body {
-      display: grid;
-      gap: 5px;
-      font-size: 0.85rem;
-    }
-    .list-row b { color: var(--gold-soft); }
-    .list-row.wos b { color: var(--ice); }
-
     .hidden { display: none !important; }
     .toast {
       position: fixed;
@@ -435,7 +373,6 @@
     <nav class="tabs" role="tablist">
       <button type="button" class="tab-btn active" data-tab="input">🔢 出目入力</button>
       <button type="button" class="tab-btn" data-tab="roll">🎲 アプリで振る</button>
-      <button type="button" class="tab-btn" data-tab="all">📜 全56通り一覧</button>
     </nav>
 
     <!-- ① 出目入力タブ -->
@@ -488,21 +425,6 @@
       </div>
 
       <div id="rollResultArea"></div>
-    </section>
-
-    <!-- ③ 全56通り一覧タブ -->
-    <section id="panel-all" class="panel">
-      <div class="card">
-        <h2 class="card-title">📜 全56通り 運勢一覧</h2>
-        <div class="filter-bar">
-          <select id="rankFilter" class="select" aria-label="運勢ランクで絞り込み">
-            <option value="">すべての運勢ランク</option>
-          </select>
-          <input type="search" id="searchInput" class="input" placeholder="出目(例:4-5-6)やキーワードで検索" />
-        </div>
-        <p id="listCount" class="list-count"></p>
-      </div>
-      <div id="allList" class="all-list"></div>
     </section>
   </main>
 
@@ -589,10 +511,6 @@
       const rollResultArea = document.getElementById('rollResultArea');
       const rollLockNotice = document.getElementById('rollLockNotice');
       const rollBtn = document.getElementById('rollBtn');
-      const rankFilter = document.getElementById('rankFilter');
-      const searchInput = document.getElementById('searchInput');
-      const listCount = document.getElementById('listCount');
-      const allList = document.getElementById('allList');
 
       function showToast(msg) {
         toastEl.textContent = msg;
@@ -748,7 +666,7 @@
                 <p class="info-text">${fortune.g}</p>
               </div>
               <div class="info-box wos">
-                <div class="info-label">⛄ ホワサバ運</div>
+                <div class="info-label">❄️ ホワサバ運</div>
                 <p class="info-text">${fortune.w}</p>
               </div>
               <div class="info-box">
@@ -863,7 +781,6 @@
       rollBtn.addEventListener('click', () => {
         if (isRolling) return;
 
-        // 念のためクリック直前にも保存済みチェック
         const existing = loadSavedRoll();
         if (existing) {
           applyRolledState(existing);
@@ -906,7 +823,6 @@
         }, 720);
       });
 
-      // 別タブで抽選された場合も即座に反映してロック
       window.addEventListener('storage', (e) => {
         if (e.key === ROLL_STORAGE_KEY && !isRolling) {
           const latest = loadSavedRoll();
@@ -914,67 +830,8 @@
         }
       });
 
-      // ===== ③ 全56通り一覧 =====
-      const uniqueRanks = [...new Set(FORTUNES.map((f) => f.r))];
-      uniqueRanks.forEach((rank) => {
-        const opt = document.createElement('option');
-        opt.value = rank;
-        opt.textContent = rank;
-        rankFilter.appendChild(opt);
-      });
-
-      function renderAllList() {
-        const selectedRank = rankFilter.value;
-        const q = searchInput.value.trim().toLowerCase();
-
-        const filtered = FORTUNES.filter((f) => {
-          if (selectedRank && f.r !== selectedRank) return false;
-          if (!q) return true;
-          const hay = `${f.k} ${f.r} ${f.g} ${f.w} ${f.i} ${f.a}`.toLowerCase();
-          return hay.includes(q);
-        });
-
-        listCount.textContent = `${filtered.length} / ${FORTUNES.length} 通りを表示中`;
-        allList.innerHTML = '';
-
-        const frag = document.createDocumentFragment();
-        filtered.forEach((f) => {
-          const item = document.createElement('article');
-          item.className = 'list-item';
-          item.innerHTML = `
-            <div class="list-item-head">
-              <div class="list-meta">
-                <span class="combo-badge">🎲 ${f.k}</span>
-                <span class="rank-label">${f.r}</span>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm copy-item-btn">📋 コピー</button>
-            </div>
-            <div class="list-body">
-              <div class="list-row"><b>✨ 総合運：</b>${f.g}</div>
-              <div class="list-row wos"><b>❄️ ホワサバ運：</b>${f.w}</div>
-              <div class="list-row"><b>🎁 アイテム：</b>${f.i}</div>
-              <div class="list-row"><b>🍀 開運行動：</b>${f.a}</div>
-            </div>
-          `;
-          item.querySelector('.copy-item-btn').addEventListener('click', async () => {
-            const text = buildShareText(f);
-            if (await copyText(text)) {
-              showToast(`「${f.k} ${f.r}」をコピーしました！`);
-            } else {
-              showToast('コピーに失敗しました');
-            }
-          });
-          frag.appendChild(item);
-        });
-        allList.appendChild(frag);
-      }
-
-      rankFilter.addEventListener('change', renderAllList);
-      searchInput.addEventListener('input', renderAllList);
-
       // 初期化
       updateSlotsUI();
-      renderAllList();
       const savedRoll = loadSavedRoll();
       if (savedRoll) {
         applyRolledState(savedRoll);
